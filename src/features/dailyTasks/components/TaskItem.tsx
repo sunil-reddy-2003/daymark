@@ -1,0 +1,69 @@
+import React, { memo, useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import type { TextLayoutEvent } from "react-native";
+import { Check, Trash2 } from "lucide-react-native";
+import { Task } from "../types/task";
+
+interface StrikeLine {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface TaskItemProps {
+  task: Task;
+  onToggle: (id: string) => void;
+  onEdit: (task: Task) => void;
+  onDelete: (task: Task) => void;
+  drag: () => void;
+  isActive: boolean;
+  showDivider?: boolean;
+  largeText?: boolean;
+  showCompletedDate?: boolean;
+}
+
+function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false }: TaskItemProps) {
+  const [titleLines, setTitleLines] = useState<StrikeLine[]>([]);
+  const completedDate = task.completedAt ? new Date(task.completedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
+  const handleTitleLayout = useCallback((event: TextLayoutEvent) => {
+    setTitleLines(event.nativeEvent.lines);
+  }, []);
+  const showCustomStrike = task.completed && titleLines.length > 0;
+  return <Pressable onLongPress={drag} delayLongPress={220} accessible={false} className={`min-h-[62px] flex-row items-center ${showDivider ? "border-b border-line" : ""} py-2.5 ${isActive ? "bg-[#EAF5E2]" : "bg-transparent"}`}>
+    <Pressable onPress={() => onToggle(task.id)} onLongPress={drag} delayLongPress={220} accessibilityRole="checkbox" accessibilityState={{ checked: task.completed }} accessibilityLabel={`${task.completed ? "Mark incomplete" : "Complete"} ${task.title}`} hitSlop={8} className={`mr-3 h-[23px] w-[23px] items-center justify-center rounded-full border-2 ${task.completed ? "border-emerald bg-emerald" : "border-[#C8D2CD] bg-transparent"}`}>
+      {task.completed ? <Check size={13} color="#CDFF9B" strokeWidth={3} /> : null}
+    </Pressable>
+    <Pressable className="min-h-10 min-w-0 flex-1 justify-center py-2" onPress={() => onEdit(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}>
+      <View className="relative self-start">
+        <Text
+          onTextLayout={task.completed ? handleTitleLayout : undefined}
+          className={`${largeText ? "text-[18px] leading-7" : "text-[15px] leading-6"} font-medium ${task.completed ? (showCustomStrike ? "text-muted" : "text-muted line-through") : "text-emerald"}`}
+        >
+          {task.title}
+        </Text>
+        {showCustomStrike ? titleLines.map((line, index) => (
+          <View
+            key={index}
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: line.x,
+              width: line.width,
+              top: line.y + line.height * 0.52,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: "#6B7C82",
+            }}
+          />
+        )) : null}
+      </View>
+      {showCompletedDate && completedDate ? <Text className="mt-0.5 text-[11px] font-medium text-muted">Completed {completedDate}</Text> : null}
+    </Pressable>
+    <Pressable onPress={() => onDelete(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} hitSlop={8} className="ml-2 h-10 w-10 items-center justify-center rounded-xl active:bg-[#FBEFED]">
+      <Trash2 size={17} color="#B26A5D" strokeWidth={1.8} />
+    </Pressable>
+  </Pressable>;
+}
+
+export default memo(TaskItem);

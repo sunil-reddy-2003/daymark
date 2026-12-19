@@ -3,20 +3,39 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/ui": "~58.2.0",
+    "@react-navigation/bottom-tabs": "^7.22.1",
+    "@react-navigation/native": "^7.5.3",
     "expo": "~58.1.3",
+    "expo-notifications": "~58.1.12",
     "expo-status-bar": "~58.0.6",
+    "expo-widgets": "~58.0.34",
+    "lucide-react-native": "^1.93.0",
+    "nativewind": "^4.2.7",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-native": "0.88.2",
+    "react-native-draggable-flatlist": "^4.0.3",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
+    "@expo/ngrok": "^4.1.3",
     "@types/react": "~19.3.0",
+    "babel-preset-expo": "~58.0.30",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "tailwindcss": "^3.4.19",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "lint": "expo lint",
+    "postinstall": "node scripts/patch-draggable-flatlist.cjs"
   },
   "private": true
 }

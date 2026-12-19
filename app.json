@@ -2,6 +2,7 @@
   "expo": {
     "name": "daymark-mobile",
     "slug": "daymark-mobile",
+    "scheme": "daymark",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,8 +11,10 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.daymark.mobile",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#203D43",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,7 +22,55 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "HomeNotesWidget",
+              "displayName": "Home Notes",
+              "description": "Quickly view incomplete notes and add a new note.",
+              "android": {
+                "minWidth": 250,
+                "minHeight": 140,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            },
+            {
+              "name": "CountdownGoalWidget",
+              "displayName": "Countdown Goal",
+              "description": "Show your active countdown challenge and remaining days.",
+              "android": {
+                "minWidth": 130,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            },
+            {
+              "name": "StreakGoalWidget",
+              "displayName": "Streak Tracker",
+              "description": "Show your daily streak goal and current count.",
+              "android": {
+                "minWidth": 130,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            }
+          ]
+        }
+      ]
+    ]
   }
 }

@@ -1,0 +1,210 @@
+# Daymark design process
+
+This document records the product and interface design process: the goals, decisions, implementation sequence, and current state. It is a living design record, not a source of new requirements that overrides the product blueprint or a direct user request.
+
+## 1. Design intent
+
+Daymark is designed as a calm, private, mobile-first daily planning companion. Its interface should make it easy to see what matters today, capture a thought quickly, and revisit dated work without mixing it into another day. Local use is the default; optional sync and reminders are later capabilities. Diary content is treated as sensitive and is not exposed before a reviewed encryption design exists.
+
+### Design principles
+
+1. **Today first:** open into a useful daily workspace, with dated tasks one tap away.
+2. **Fast capture:** keep common tasks and notes quick to create, edit, complete, and reorder.
+3. **Clear date context:** show which day is active and make calendar and swipe navigation predictable.
+4. **Quiet hierarchy:** use concise headings, readable spacing, and uncluttered rows instead of nested cards for every item.
+5. **Stable navigation:** keep the shared bottom navigation in the same position across screens and while transient UI is open.
+6. **Privacy by default:** keep records on device for the current milestone; never show diary plaintext in notifications or widgets.
+7. **Accessible feedback:** use labels, disabled states, focus, progress, and restrained motion to communicate state.
+
+## 2. Product discovery and scope
+
+The blueprint defines a local-first productivity app for iOS and Android, including dated tasks, reusable common tasks, countdown goals, habits, an encrypted diary, reminders, widgets, and optional synchronization. Public profiles, social feeds, leaderboards, and collaboration are outside scope.
+
+Core journeys identified from the blueprint:
+
+- Navigate dates, manage daily tasks, track progress, and recover from accidental deletion.
+- Maintain reusable tasks separately and deliberately copy them into a selected day.
+- Create and pause countdown goals whose remaining time is derived from local dates.
+- Check in to habits at most once per local date and review streak history.
+- Unlock a private diary, save today's entry, and browse older entries read-only.
+- Configure privacy, reminders, accessibility, recovery, and optional sync.
+
+The first implementation order follows feature dependencies: foundation, daily tasks, common tasks, countdown goals, habits, diary security, diary experience, notifications, widgets, sync, hardening, and release. See [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for the status of each feature.
+
+## 3. Information architecture
+
+The current application shell has five persistent destinations:
+
+| Destination | Purpose | Current state |
+| --- | --- | --- |
+| Tasks | Date-specific task list, progress, calendar, and day navigation | Implemented locally |
+| Goals | Countdown creation, pause/resume, and completion | Implemented locally |
+| Home | Reusable common notes/tasks and fast capture | Implemented locally |
+| Diary | Private journal entry and history | Preparation screen only; waits for encryption design |
+| User | Profile and preferences | Placeholder screen |
+
+Home is the raised center action in the shared bottom bar. The bar is part of the app shell, outside individual screens, so screen content and navigation remain independently laid out. Tapping a different tab while the note composer is open dismisses it before changing screens.
+
+## 4. Visual design system
+
+### Color
+
+- **Bright Leaf `#CDFF9B`:** primary highlight, selected Home action, and positive emphasis.
+- **Emerald Green `#203D43`:** primary text, actions, and icon emphasis.
+- **Canvas `#F6F8F4`:** soft screen background.
+- **White `#FFFFFF`:** navigation and elevated surfaces.
+- **Muted gray-green:** secondary copy, inactive icons, and disabled actions.
+
+Color tokens are configured through NativeWind/Tailwind. Bright Leaf and Emerald Green are the brand pair; neutral surfaces preserve contrast and avoid filling every region with accent color.
+
+### Type and hierarchy
+
+Use a clear page heading, a short secondary line, then direct task content. Primary text uses Emerald Green; explanatory copy uses the muted token. Task names should remain the visual focus. Empty states use one centered, friendly instruction rather than decorative content or an empty card.
+
+### Icons and motion
+
+Lucide outline icons provide consistent navigation and action symbols. Motion uses short Reanimated fades and restrained press feedback. Animation should support a state change without blocking touch or shifting persistent navigation.
+
+### Shared screen header
+
+All five destinations (`Task`, `Goals`, `Home`, `Diary`, `User`) share `src/components/ScreenHeader.tsx`: a `50px` Bright Leaf avatar circle (`CircleUserRound`), `23px` Emerald title, `12px` muted subtitle, and consistent `px-5 pb-4 pt-5` spacing. Tabs with existing header actions pass them into the `right` slot (`Refresh` and `Calendar` on Tasks); Goals uses a floating bottom-right `+` FAB matching Home. The header stays fixed at the top of every screen so switching tabs never shifts header height or position.
+
+### Shared floating navigation
+
+The app shell uses one shared floating stadium pill (`src/components/FloatingNavbar.tsx`) at 94% width, `68px` height, `34px` corner radius (full semicircular ends), centered near the bottom above the Android safe-area inset on the `#F6F8F4` canvas. It renders a warm off-white `#FFFDF7` surface with a soft diffused SVG shadow following the bar silhouette (no hard outer border stroke) and five equal `flex: 1` tab slots (`Task`, `Goals`, `Home`, `Diary`, `User`). Each tab places a centered `24px` Lucide outline icon directly above a centered single-line `11.5px` label.
+
+Its layout separates decoration from interaction and avoids Android Fabric layout bugs:
+- `NavbarBackground` is an absolutely positioned decorative SVG (`pointerEvents="none"`) initialized from window width and kept synced via `onLayout`. A single Reanimated `activeIndex` shared value (`0..4`) smoothly glides the concave U-cradle (`~6px` clearance around the raised `66px` circle) to whichever tab is active, blending seamlessly into the semicircular end caps for the outer `Task` and `User` tabs.
+- `NavigationRow` explicitly uses `width: "100%"` and five plain `flex: 1` `<View>` slots around static-styled `Pressable` buttons and full-width `Text` labels (without `numberOfLines` or `includeFontPadding: false`) so tabs always span 20% each with zero ellipsis truncation on Android.
+- Every active tab shares the same floating behavior: it lifts inside the cradle with a `66px` `#CDFF9B` circle holding **both** its `#203D43` icon and bold label, while inactive tabs sit centered in the pill with muted `#75858A` icons and labels.
+
+## 5. Screen design decisions
+
+### Home and common notes
+
+- A time-based greeting and avatar placeholder anchor the header; a short secondary line clarifies the space.
+- Active reusable notes appear as a plain list with no separate container around each note.
+- The leading control toggles completion; the trailing control deletes. Tapping note text edits; long-press anywhere on the row reorders it.
+- Completed notes are hidden in a collapsed section until the user expands “Completed”.
+- A single floating + action sits at the lower right above the shared bottom bar. It is hidden while the composer is open.
+- With no notes, a first-note message is centered in the available Home content. With pending notes only, no empty message or Completed section appears. With pending and completed notes, Completed follows the pending list. With completed notes only, the caught-up message and Completed section share one continuous `ScrollView` with a consistent `50%` message block so `Completed · N` stays directly beneath the message in both collapsed and expanded states and notes never clip under a fixed pane. Expanding Completed reveals rows smoothly one by one with a staggered `FadeInDown` animation.
+- Home notes use `18px` text (`15px` for compact daily task rows), Home status messages use `17px`, the `Completed · N` heading uses `15px` with a `21px` chevron (`strokeWidth: 2.2`), and completed rows render a `2px` rounded per-line strikethrough bar measured via `onTextLayout` for crisp visibility on both single-line and multi-line text.
+- Completed notes are collapsed by default and expand on tapping the Completed heading.
+
+### Note composer
+
+The composer is transient, focused, and anchored to the bottom of the app content:
+
+- Opening + or editing a note shows a “Write a note...” input, focuses it, and brings up the keyboard.
+- Save is a plain text action. It is disabled for empty or whitespace-only content and enabled for trimmed text.
+- Saving updates the temporary in-memory note array, clears the draft, and closes the composer.
+- Dismissing without saving clears unsaved text. A scrim covers app content and navigation; tapping outside dismisses, while tapping the composer allows typing.
+- The composer overlays the shared navigation while closed-keyboard and moves above the keyboard when open. The Home screen and navigation retain their normal layout.
+- Implementation uses a sibling overlay layer and a keyboard-adjusting composer only. The whole Home screen is not wrapped in a keyboard-avoiding layout and is not removed from flex flow.
+- Android uses `softwareKeyboardLayoutMode: "resize"`; safe-area bounds keep the app layer away from the system status and navigation areas.
+
+This interaction is deliberately separate from screen layout. The regression that caused the navigation to jump was caused by making the entire Home screen absolute when the composer opened and applying keyboard avoidance to all of Home. The corrected structure leaves Home and the bottom bar in normal flow and places the scrim/composer above them.
+
+### Note drag and reorder
+
+- Note rows use stable record IDs as keys and are memoized. Stable callbacks and memoized row data limit rerenders to items whose order or active-drag state changed.
+- Drag gestures remain on the UI-thread animation path provided by Gesture Handler and Reanimated. App data is not reloaded while dragging.
+- On drop, the ordered list is reflected in local state immediately. The temporary in-memory store retains order only for the life of the app process; no database write occurs.
+- The installed `react-native-draggable-flatlist` version compared and updated a ref and scheduled an `InteractionManager` reset from its render path whenever ordered keys changed. The project post-install patch moves detection/reset to `useLayoutEffect`, avoiding render-time side effects during concurrent rendering.
+- The library patch is maintained in `scripts/patch-draggable-flatlist.cjs`; reinstalling dependencies reapplies it. Review the patch if the drag-list dependency changes.
+
+### Home Notes Android Widget
+
+- Uses `expo-widgets` + `@expo/ui/jetpack-compose` (`src/widgets/HomeNotesWidget.tsx`) inside a rounded `#203D43` card (`24dp` radius, `16dp` padding) with a `#F6F8F4` `Notes` title on the top-left and a Bright Leaf (`#CDFF9B`) pill `+` button (`48x32dp`) on the top-right.
+- Displays **only incomplete Home notes** (compact circular bullet rows, up to 5 visible with `+N more`).
+- Empty states: `"No notes yet"` centered when no notes exist; `"All notes done!"` centered in Bright Leaf when all notes are completed.
+- The `+` pill deep-links to `daymark://home?compose=1` via `openURL`, launching Home with the note composer open and input focused (identical to the in-app `+` button). The widget body and title open `daymark://home`.
+- Updates are pushed via `src/widgets/homeNotesWidgetBridge.ts` whenever `tasks` changes. Lazy-loading protects Expo Go from missing native module crashes; rendering the widget on the Android home screen requires a development build.
+- Because Home notes still use the temporary in-memory store, widget data resets if the app process exits until durable storage is re-introduced.
+
+### Tasks
+
+- Default to today's local calendar date and show daily completion progress.
+- Keep pending tasks in a rounded card with a title, add action, sort control, and more-options menu. Task rows wrap multiline titles and do not use dividers between rows.
+- Use a centered empty card with “No tasks yet” when both sections are empty, and “All tasks completed” when only completed tasks exist.
+- Render Completed as a separate rounded card, collapsed initially, with a full-width heading row and chevron. Expanded rows retain completed styling and their completion date.
+- Keep pending and expanded completed tasks in a stable-key list so completion can move an item between sections without replacing the screen.
+- Include a calendar affordance. Dates containing tasks are highlighted; dates without tasks remain normal.
+- Selecting a date opens that date's task list and gives a clear empty-day message when there are no tasks.
+- Horizontal swipes and previous/next controls traverse dates. Pull-to-refresh reloads and returns to today.
+- Daily records remain date-keyed; unfinished tasks do not silently roll into a different day.
+- Daily tasks and calendar task-date markers use a temporary in-memory array and clear when the app process exits.
+
+### Goals (Countdown & Streaks)
+
+- A segmented switcher (`Countdown` | `Streaks`) with an animated sliding pill sits under the shared header; swiping left/right anywhere on the screen smoothly transitions between both pages via a Reanimated horizontal pager (`Gesture.Pan()`). The `+` creation button sits as a bottom-right floating action button matching Home (removed from the header).
+- **Countdown goals:** Names are limited to 1–15 characters. Warm botanical card (`#93C08C` active, `#E2D9C5` warm sand when paused, `#A9D29A` completed): `Target` outline icon + name/uppercase `STATUS` top-left, stacked `pause`/`resume`/`done` and `delete` buttons with full visible labels (`min-w-[44px]`, **no edit action**) top-right, numeric counter + `Days to go` (`Paused for N days` when paused) bottom-left, `CalendarDays` + `YYYY-MM-DD` bottom-right, and a full-width horizontal progress bar (`#203D43` fill over `#EDF3EA` track) that gradually fills as days pass. Remaining days auto-decrement once per local calendar date; completion triggers a cheering notification and pausing schedules a 2-day reminder.
+- **Daily streaks:** Names are limited to 1–15 characters. **Not-checked-in streaks always appear first.** Warm terracotta-rose (`#C98780`) before check-in with **`tap to check in`** pill and `"Small steps count. Check in and keep your streak alive! 🔥"`; calm botanical green (`#82BF7D`) after check-in with **`Done today`** pill and `"Well done! You're showing up for yourself. 💚"`. Middle outlined rounded counter box (`01` / `Days`) in white text; right column with **icon-only** `edit` (`SquarePen`) and `delete` (`Trash2`) buttons (no labels). Starts at `0`, increments by `+1` **only on manual tap, at most once per local calendar day**, and resets to `0` on a missed local day. Within the last 10 hours of the day (`hour >= 14`), unchecked cards show a late-day sad emoji reminder (`😢`) and schedule a local notification (`15:00`, 9 hours before midnight).
+- **Goals widgets:** `CountdownGoalWidget` and `StreakGoalWidget` (`src/widgets/GoalsWidgets.tsx`, `2×2` resizable `#203D43` cards with `#CDFF9B` values) show the featured goal name and counter value and open `daymark://goals` on tap. Safely guarded for Expo Go.
+- Both Countdown and Streak records use temporary in-memory arrays and clear when the app process exits.
+
+### Diary
+
+Diary writing and storage remain unavailable until encryption and recovery choices have been designed and reviewed. The eventual screen supports today's editing, historical reading, calendar navigation, and explicit deletion. Historical entries are not editable under the current product rule. Diary text must not appear in logs, notifications, widgets, or server plaintext.
+
+## 6. Interaction and state design
+
+- **Tasks:** create, edit, complete/uncomplete, reorder, delete, undo delete, move dates, refresh.
+- **Common tasks:** create, edit, complete/uncomplete, reorder, delete. They are separate records from daily tasks; adding one to a date creates an independent daily copy.
+- **Goals:** create, pause/resume, delete with confirmation, and reconcile status based on local date on read.
+- **Composer:** closed → opening/focus → typing → save/close, or outside-dismiss/clear. Keep focus and keyboard state synchronized with visibility.
+- **Calendar:** open → select a date → load its records → return to the relevant task page.
+- **Loading and errors:** show a compact progress indicator while loading; provide a retry action for failed reads; use an empty state for successful reads with no records.
+
+## 7. Data and platform constraints
+
+- Store dates as local calendar keys (`YYYY-MM-DD`) where the feature is date-based.
+- Current runtime data is held in feature-owned in-memory arrays and is cleared when the app process exits. Durable persistence is intentionally not part of this temporary-data implementation; SQLite and its Expo plugin are removed.
+- Use stable IDs, explicit ordering positions, and creation/update timestamps.
+- Do not silently roll unfinished work forward or couple a reusable template to a daily copy.
+- Support iOS and Android patterns using Expo SDK 58 and React Native; use Expo-supported configuration for native behavior.
+- The shared app shell owns persistent navigation. Feature screens own feature presentation and operations; cross-feature state should be exposed through hooks/repositories.
+- A future API is versioned and authenticated, scopes user-owned data, and transmits only encrypted diary payloads and versioned crypto metadata.
+
+## 8. Accessibility and responsive behavior
+
+- Give icon-only actions accessibility labels and use tab roles/selected state for navigation.
+- Keep controls comfortably tappable and make disabled Save visually muted as well as functionally disabled.
+- Preserve readable text size and contrast across the leaf/emerald palette.
+- Keep keyboard focus visible, the composer above the keyboard, and background controls inert while the scrim is active.
+- Ensure the shared navigation remains stable on small screens and during keyboard transitions.
+- Respect safe areas so overlays do not cover Android system navigation or the status bar.
+
+## 9. Implementation and validation process
+
+For each feature:
+
+1. Read the product blueprint and existing implementation before editing.
+2. Record requirements and acceptance behavior in this design file and the product requirements document where appropriate.
+3. Implement one feature at a time in its feature module, following the existing Expo, TypeScript, NativeWind, and temporary in-memory data patterns.
+4. Keep shared shell changes limited to cross-screen behaviors such as persistent navigation and global overlays.
+5. Run `npx expo lint` and `npx tsc --noEmit` before marking the change complete.
+6. For native keyboard, widget, notification, and release behavior, verify on a physical device when one is available and record the result accurately.
+7. Update [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) after each feature with implementation and verification status.
+
+### Current validation record
+
+- Latest current-code checks: `npx tsc --noEmit` and `npx eslint` pass across Goals (`Countdown` + `Streaks`), notifications helper, Home Notes + Goals Android widgets, and `App.tsx`.
+- Runtime source search confirms SQLite and SQL connections are absent.
+- Physical Android validation of native widgets and local notifications is pending; `expo-widgets` requires a development build (`npx expo run:android` or `eas build --profile development`).
+
+## 10. Deferred decisions and known gaps
+
+- Diary encryption algorithm/library, KDF calibration, secure key storage, recovery flow, and key rotation require a dedicated design before diary persistence.
+- Habit interaction and history screens are not implemented yet.
+- Notifications, widgets, backend, accounts, sync, conflict UI, and production release operations are planned milestones, not current capabilities.
+- User/profile settings are represented by a placeholder.
+- The app remains local-first; server validation, sync queues, conflict management, and multi-device guarantees are not available yet.
+
+## 11. Source of truth
+
+- Product requirements and acceptance scope: [docs/product-requirements.md](docs/product-requirements.md).
+- Data flow and security boundaries: [docs/architecture.md](docs/architecture.md).
+- Feature completion and verification: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+- Feature implementation: `src/features/` and the shared shell in `App.tsx`.
+
