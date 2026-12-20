@@ -13,16 +13,16 @@ This file describes the current code in the workspace. Product plans that are no
 
 ## Implemented features
 
-### Home notes
+### Home tasks
 
-- Time-based greeting and avatar placeholder, note list, edit-on-tap, checkbox completion, delete action, and long-press reorder.
-- A floating add action opens the bottom composer. The composer focuses the input, dims the app content, saves notes, and dismisses on outside tap.
-- Empty-state layout follows the task counts:
-  - No notes: first-note message centered in the available Home content area.
-  - Pending only: show pending notes without an empty message or Completed section.
-  - Pending and completed: place Completed directly after pending notes.
-  - Completed only: render the caught-up message and Completed section inside a single `ScrollView`, keeping the message block at a consistent `50%` height so the `Completed · N` heading stays anchored directly beneath the message (never pushed to the bottom) and does not jump when toggled. Expanded completed notes animate in smoothly one by one with a staggered `FadeInDown`.
-- Completed notes are collapsed by default and can be expanded.
+- Time-based greeting and avatar placeholder, rounded white **Common tasks** card (`{N} pending` header without an inline `+ Add` button), edit-on-tap, checkbox completion, delete action, and long-press reorder inside `DraggableFlatList`.
+- A floating bottom-right `+` action opens the bottom composer. The composer focuses the input, dims the app content, saves tasks, and dismisses on outside tap.
+- Card-based empty states matching the Tasks tab (using `"tasks"` terminology and **no inline `+ Add task` button**):
+  - No tasks: rounded white card with `ClipboardList` leaf icon badge, **`No tasks yet`**, and `"Add your to-dos and keep track of them."`.
+  - Pending only: rounded white **Your tasks** card without an empty card or Completed card.
+  - Pending and completed: separate rounded white **`Completed (N)`** card directly below the pending card.
+  - Completed only: rounded white card with `CheckCircle2` leaf icon badge, **`All tasks completed`**, and `"Nice work!"`, followed directly by the collapsed **`Completed (N)`** card.
+- Completed tasks are collapsed by default and expand smoothly one by one with a staggered `FadeInDown`. Each completed Home task records `completedAt` and displays **`Completed on <date>, <time>`** matching the Tasks tab.
 - Home note drag-and-drop keeps `keyExtractor`, `onDragEnd`, `ListFooterComponent`, and list styles memoized/stable and skips reorder writes when `from === to`.
 - Home notes (`18px`/`28px`), empty/caught-up messages (`17px`/`28px`), and the Completed heading (`15px`) with chevron (`21px`, `strokeWidth: 2.2`) use larger legible sizing; completed task/note items draw a `2px` custom per-line strikethrough bar via `onTextLayout` (falling back to native `line-through` before layout).
 
@@ -37,16 +37,24 @@ This file describes the current code in the workspace. Product plans that are no
 
 ### Dated Tasks
 
-- Daily tasks use local date keys, with date navigation, calendar date markers, progress, pull-to-refresh, and horizontal day swipes.
-- The screen contains pending and completed task cards, separate empty states, multiline task titles, completed dates, and collapsible completed rows.
+- Daily tasks use local date keys, with date navigation, calendar date markers (dismissible by tapping outside the calendar modal), progress, pull-to-refresh, and horizontal day swipes.
+- The screen contains pending and completed task cards (sort/ordering controls removed), separate empty states, multiline task titles, completed date & time (`Completed on <date>, <time>`), and collapsible completed rows that stay collapsed when completing a task (only updating the count).
+- Adding or editing a dated task opens the same Home-style bottom composer overlay (owned by `App.tsx`, full-screen `bg-black/45` scrim covering the navbar, dismissible by tapping outside, no popup modal). The **`+ Add`** and **`+ Add task`** buttons use explicit React Native flex styling (`minWidth: 74` / `108`) to prevent Android label clipping.
 - Pending items can be reordered; completed items are excluded from the reorder input. Delete supports undo.
 - Add, edit, toggle, delete, restore, and reorder update the in-memory task list without a database reload.
 
 ### Countdown Goals & Daily Streaks (Goals tab)
 
-- Segmented switcher inside `src/features/countdownGoals/screens/GoalsScreen.tsx`: **Countdown** and **Streaks** with an animated sliding pill and smooth horizontal swipe anywhere on the screen (`Gesture.Pan()` + Reanimated `translateX` pager). A floating bottom-right **`+`** FAB (matching Home) creates whichever type is active; `+` was removed from the header.
-- **Countdown goals:** 1–15 character names, rounded warm botanical card (`#93C08C` active, `#E2D9C5` warm sand when paused, `#A9D29A` completed): `Target` icon, bold name + uppercase status on top-left, stacked `pause`/`resume`/`done` and `delete` buttons with **full visible labels** (`min-w-[44px]`, no edit action) on top-right, remaining days count + `Days to go` (or `Paused for N days` / `Challenge achieved!`) on bottom-left, `CalendarDays` + `YYYY-MM-DD` on bottom-right, and a full-width progress bar (`#203D43` fill on `#EDF3EA` track, `#7C6A4E` on `#F4F0E6` when paused) that fills gradually as days pass.
-- **Daily streaks (opposite tracker):** 1–15 character names, sorted with **not-checked-in streaks first**. Uses distinct warm colors before and after check-in: muted terracotta-rose (`#C98780`) with **`tap to check in`** pill and `"Small steps count. Check in and keep your streak alive! 🔥"` before check-in; calm botanical green (`#82BF7D`) with **`Done today`** pill and `"Well done! You're showing up for yourself. 💚"` after check-in. Outlined rounded counter box (`01` / `Days`) in white text, and **icon-only** `edit` (`SquarePen`) and `delete` (`Trash2`) buttons with no text labels on the right. Starts at `0`, increments by `+1` **only on user click at most once per local calendar day**, and resets to `0` if a full local calendar day is missed (`src/features/countdownGoals/data/streaks.ts`, `useStreaks.ts`).
+- Segmented switcher inside `src/features/countdownGoals/screens/GoalsScreen.tsx`: **Goal** and **Streaks** (renamed from Countdown) with an animated sliding pill and smooth horizontal swipe anywhere on the screen (`Gesture.Pan()` + Reanimated `translateX` pager). A floating bottom-right **`+`** FAB (matching Home, hidden while composer is open) opens the bottom composer.
+- **Bottom Goal/Streak composer (owned by `App.tsx`):** Mirrors Home's composer overlay (`bg-black/45` scrim covering screen + navbar; **no Cancel button** — tapping anywhere on the dimmed area cancels and clears unsaved input). Matches the reference layouts:
+  - Goal: `Create a goal`, `"What do you want to achieve?"` input (`0/15`), `duration` input + `days` + **`save goal`**, info row `"decrements once per day automatically"`.
+  - Streak: `Create a streak` (or `Edit streak`), `"What habit do you want to build?"` input (`0/15`), right-aligned **`save streak`**.
+- **GitHub-style Delete Confirmation Modal:** Replaces `Alert.alert` for both Goals and Streaks. Shows `Delete {name}` + boxed `X` close button, `"To confirm, type “{name}” in the box below"`, confirmation input, full-width **`delete this goal`** / **`delete this streak`** button disabled until the typed name matches exactly, and `"This action cannot be undone."`.
+- **Full-width status pill bars (`StatusPillBar`):** Replaced the dark emerald summary bar on both pages with a full-width rounded pill (`icon | divider | centered label`) matching Daymark's soft palette:
+  - Goal: `All goals active` (soft sage `#EBF7E3`), `1 goal inactive` / `N goals inactive` / `All goals inactive` (soft warm rose `#FCECE9`), or `All goals achieved ✓`.
+  - Streaks: `N left today` (soft warm rose `#FCECE9`) or `All done ✓` (soft sage `#EBF7E3`).
+- **Countdown goals:** 1–15 character names, crisp **white card** (`bg-white`, `border-line`, subtle elevation) with Daymark `#203D43` emerald typography: `Target` icon inside a soft tinted badge (`#EFF7E8` active, `#F8F1E4` paused, `#EAF7E3` completed), bold name + uppercase status on top-left, stacked `pause`/`resume`/`done` and `delete` buttons (`minWidth: 56`, full-width centered text to avoid Android clipping, no edit action) on top-right, remaining days count + `Days to go` (or `Paused for N days` / `Goal achieved!`) on bottom-left, `CalendarDays` + `YYYY-MM-DD` on bottom-right, and a progress bar ending right at the calendar icon beside **`N% completed`** that fills gradually day by day (exact elapsed fraction with a `2%` visible minimum once at least 1 day has passed).
+- **Daily streaks (opposite tracker):** 1–15 character names, sorted with **not-checked-in streaks first**. Crisp **white card** (`bg-white`, `border-line`, subtle elevation) with distinct before/after accents and **no bottom message line**: `Flame` icon badge + bold name + status tag with trailing indicator dot (`Check In` + red dot `#D94B43` before check-in; `Checked In` + green dot `#2E9E5B` after check-in), pill button switching from **`tap to check in`** (`Pointer` icon, `#FCECE9`/`#8F3D34`) to **`Done today`** (`Check` icon, `#EBF7E3`/`#1E4B30`), soft-tinted bordered day-counter tile (`01` / `Days`), and **icon-only** `edit` (`SquarePen`) and `delete` (`Trash2`) buttons with no text labels on the right. Starts at `0`, increments by `+1` **only on user click at most once per local calendar day**, and resets to `0` if a full local calendar day is missed (`src/features/countdownGoals/data/streaks.ts`, `useStreaks.ts`).
 - **Late-day sad emoji warning:** When a streak is unchecked and local time is 8–10 hrs before midnight (`hour >= 14`), cards show a sad emoji warning (`😢 You haven't checked in yet today!`).
 - **Local notifications (`src/features/countdownGoals/notifications/goalNotifications.ts`):** Safely guarded with `requireOptionalNativeModule("ExpoNotifications")`. Schedules a 2-day continuous-pause reminder, fires a cheering notification when a countdown completes, and schedules a `15:00` local-time streak reminder (9 hrs before midnight) when unchecked.
 - **Android home screen widgets (`src/widgets/GoalsWidgets.tsx`, `goalsWidgetsBridge.ts`):** Two `2×2` resizable widgets (`CountdownGoalWidget` and `StreakGoalWidget`) showing goal name and counter value, deep-linking to `daymark://goals`, and guarded with `requireOptionalNativeModule("ExpoWidgets")` so Expo Go keeps running cleanly.

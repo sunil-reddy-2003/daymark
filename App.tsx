@@ -5,16 +5,19 @@ import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { CircleUserRound } from "lucide-react-native";
+import { CircleUserRound, Info } from "lucide-react-native";
 import DailyTasksScreen from "./src/features/dailyTasks/screens/DailyTasksScreen";
 import CommonTasksScreen from "./src/features/commonTasks/screens/CommonTasksScreen";
-import GoalsScreen from "./src/features/countdownGoals/screens/GoalsScreen";
+import GoalsScreen, { GoalComposerRequest } from "./src/features/countdownGoals/screens/GoalsScreen";
 import DiaryScreen from "./src/features/diary/screens/DiaryScreen";
 import FloatingNavbar, { NavTab } from "./src/components/FloatingNavbar";
 import ScreenHeader from "./src/components/ScreenHeader";
 import { syncHomeNotesWidget } from "./src/widgets/homeNotesWidgetBridge";
 import { useCommonTasks } from "./src/features/commonTasks/hooks/useCommonTasks";
 import { CommonTask } from "./src/features/commonTasks/types/commonTask";
+import { useGoals } from "./src/features/countdownGoals/hooks/useGoals";
+import { useStreaks } from "./src/features/countdownGoals/hooks/useStreaks";
+import { StreakGoal } from "./src/features/countdownGoals/types/goal";
 
 export default function App() {
   const [tab, setTab] = useState<NavTab>("home");
@@ -24,6 +27,38 @@ export default function App() {
   const inputRef = useRef<TextInputInstance | null>(null);
   const wasComposerOpen = useRef(false);
   const { tasks, loading, error, refresh, addTask, updateTask, toggleTask, deleteTask, reorderTasks } = useCommonTasks();
+
+  const [dailyComposer, setDailyComposer] = useState<{ isEditing: boolean } | null>(null);
+  const [dailyDraft, setDailyDraft] = useState("");
+  const dailyInputRef = useRef<TextInputInstance | null>(null);
+  const dailySaveRef = useRef<((title: string) => Promise<void>) | null>(null);
+  const wasDailyComposerOpen = useRef(false);
+
+  const [goalComposer, setGoalComposer] = useState<{ mode: "goal" | "streaks"; streakGoal: StreakGoal | null } | null>(null);
+  const [goalNameDraft, setGoalNameDraft] = useState("");
+  const [goalDaysDraft, setGoalDaysDraft] = useState("");
+  const goalInputRef = useRef<TextInputInstance | null>(null);
+  const wasGoalComposerOpen = useRef(false);
+  const {
+    goals,
+    loading: goalsLoading,
+    error: goalsError,
+    refresh: refreshGoals,
+    addGoal,
+    pause: pauseGoal,
+    resume: resumeGoal,
+    remove: removeGoal,
+  } = useGoals();
+  const {
+    streaks,
+    loading: streaksLoading,
+    error: streaksError,
+    refresh: refreshStreaks,
+    addStreak,
+    editStreak,
+    checkIn: checkInStreak,
+    removeStreak,
+  } = useStreaks();
 
   useEffect(() => {
     if (homeComposerOpen) {
@@ -39,11 +74,56 @@ export default function App() {
     }
   }, [homeComposerOpen]);
 
+  useEffect(() => {
+    if (goalComposer) {
+      wasGoalComposerOpen.current = true;
+      const focusRequest = setTimeout(() => goalInputRef.current?.focus(), 80);
+      return () => clearTimeout(focusRequest);
+    }
+    if (wasGoalComposerOpen.current) {
+      setGoalNameDraft("");
+      setGoalDaysDraft("");
+      Keyboard.dismiss();
+      wasGoalComposerOpen.current = false;
+    }
+  }, [goalComposer]);
+
+  useEffect(() => {
+    if (dailyComposer) {
+      wasDailyComposerOpen.current = true;
+      const focusRequest = setTimeout(() => dailyInputRef.current?.focus(), 80);
+      return () => clearTimeout(focusRequest);
+    }
+    if (wasDailyComposerOpen.current) {
+      setDailyDraft("");
+      dailySaveRef.current = null;
+      Keyboard.dismiss();
+      wasDailyComposerOpen.current = false;
+    }
+  }, [dailyComposer]);
+
   const closeComposer = useCallback(() => setHomeComposerOpen(false), []);
+  const closeDailyComposer = useCallback(() => setDailyComposer(null), []);
+  const openDailyComposer = useCallback(
+    (initialTitle: string, isEditing: boolean, onSave: (title: string) => Promise<void>) => {
+      dailySaveRef.current = onSave;
+      setDailyDraft(initialTitle);
+      setDailyComposer({ isEditing });
+    },
+    [],
+  );
+  const closeGoalComposer = useCallback(() => setGoalComposer(null), []);
+  const openGoalComposer = useCallback((request: GoalComposerRequest) => {
+    setGoalNameDraft(request.streakGoal?.name ?? "");
+    setGoalDaysDraft("");
+    setGoalComposer({ mode: request.mode, streakGoal: request.streakGoal ?? null });
+  }, []);
   const handleSelectTab = useCallback((nextTab: NavTab) => {
     closeComposer();
+    closeDailyComposer();
+    closeGoalComposer();
     setTab(nextTab);
-  }, [closeComposer]);
+  }, [closeComposer, closeDailyComposer, closeGoalComposer]);
   const openNewNote = useCallback(() => {
     setNoteDraft("");
     setEditingTask(null);
@@ -85,6 +165,33 @@ export default function App() {
     if (saved) closeComposer();
   };
 
+  const saveDailyTask = async () => {
+    const title = dailyDraft.trim();
+    if (!title || !dailySaveRef.current) return;
+    await dailySaveRef.current(title);
+    closeDailyComposer();
+  };
+
+  const canSaveGoalComposer = Boolean(
+    goalComposer &&
+      goalNameDraft.trim().length > 0 &&
+      (goalComposer.mode === "streaks" ||
+        (Number(goalDaysDraft) > 0 && Number(goalDaysDraft) <= 36500)),
+  );
+
+  const saveGoalComposer = async () => {
+    if (!goalComposer || !canSaveGoalComposer) return;
+    const name = goalNameDraft.trim();
+    if (goalComposer.mode === "goal") {
+      await addGoal(name, Number(goalDaysDraft));
+    } else if (goalComposer.streakGoal) {
+      await editStreak(goalComposer.streakGoal.id, name);
+    } else {
+      await addStreak(name);
+    }
+    closeGoalComposer();
+  };
+
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#F6F8F4" }}>
     <SafeAreaView style={{ flex: 1, backgroundColor: "#F6F8F4" }} edges={["top", "left", "right", "bottom"]}>
       <View className="flex-1">
@@ -94,9 +201,48 @@ export default function App() {
           exiting={FadeOut.duration(110)}
           style={{ flex: 1 }}
         >
-          {tab === "tasks" ? <DailyTasksScreen /> : tab === "goals" ? <GoalsScreen /> : tab === "home" ? <CommonTasksScreen tasks={tasks} loading={loading} error={error} refresh={refresh} toggleTask={toggleTask} deleteTask={deleteTask} reorderTasks={reorderTasks} composerVisible={homeComposerOpen} onAddNote={openNewNote} onEditNote={editNote} /> : tab === "diary" ? <DiaryScreen /> : <UserScreen />}
+          {tab === "tasks" ? <DailyTasksScreen composerVisible={dailyComposer !== null} onOpenComposer={openDailyComposer} /> : tab === "goals" ? <GoalsScreen
+            goals={goals}
+            goalsLoading={goalsLoading}
+            goalsError={goalsError}
+            refreshGoals={refreshGoals}
+            pauseGoal={pauseGoal}
+            resumeGoal={resumeGoal}
+            removeGoal={removeGoal}
+            streaks={streaks}
+            streaksLoading={streaksLoading}
+            streaksError={streaksError}
+            refreshStreaks={refreshStreaks}
+            checkInStreak={checkInStreak}
+            removeStreak={removeStreak}
+            composerVisible={goalComposer !== null}
+            onOpenComposer={openGoalComposer}
+          /> : tab === "home" ? <CommonTasksScreen tasks={tasks} loading={loading} error={error} refresh={refresh} toggleTask={toggleTask} deleteTask={deleteTask} reorderTasks={reorderTasks} composerVisible={homeComposerOpen} onAddNote={openNewNote} onEditNote={editNote} /> : tab === "diary" ? <DiaryScreen /> : <UserScreen />}
         </Animated.View>
         <FloatingNavbar activeTab={tab} onSelectTab={handleSelectTab} />
+        {dailyComposer && tab === "tasks" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
+          <Pressable className="absolute inset-0 bg-black/45" onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
+          <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
+            <View className="flex-row items-center gap-2.5 bg-white px-5 pb-3 pt-3" pointerEvents="auto">
+              <TextInput
+                ref={dailyInputRef}
+                autoFocus
+                className="min-h-[48px] flex-1 rounded-2xl bg-canvas px-4 py-3 text-[14px] text-emerald"
+                placeholder="Write a task..."
+                placeholderTextColor="#96A3A2"
+                value={dailyDraft}
+                onChangeText={setDailyDraft}
+                maxLength={160}
+                returnKeyType="done"
+                onSubmitEditing={() => void saveDailyTask()}
+                accessibilityLabel={dailyComposer.isEditing ? "Edit task" : "New task"}
+              />
+              <Pressable onPress={() => void saveDailyTask()} disabled={!dailyDraft.trim()} accessibilityRole="button" accessibilityLabel="Save task" className="px-2 py-3 active:opacity-70">
+                <Text className={`text-[13px] font-bold ${dailyDraft.trim() ? "text-emerald" : "text-muted opacity-50"}`}>Save</Text>
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+        </View> : null}
         {homeComposerOpen && tab === "home" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
           <Pressable className="absolute inset-0 bg-black/45" onPress={closeComposer} accessibilityRole="button" accessibilityLabel="Dismiss note composer" />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
@@ -117,6 +263,94 @@ export default function App() {
               <Pressable onPress={() => void saveNote()} disabled={!noteDraft.trim()} accessibilityRole="button" accessibilityLabel="Save note" className="px-2 py-3 active:opacity-70">
                 <Text className={`text-[13px] font-bold ${noteDraft.trim() ? "text-emerald" : "text-muted opacity-50"}`}>Save</Text>
               </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+        </View> : null}
+        {goalComposer && tab === "goals" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
+          <Pressable
+            className="absolute inset-0 bg-black/45"
+            onPress={closeGoalComposer}
+            accessibilityRole="button"
+            accessibilityLabel={goalComposer.mode === "goal" ? "Dismiss goal composer" : "Dismiss streak composer"}
+          />
+          <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
+            <View className="rounded-t-[26px] bg-white px-5 pb-5 pt-5" pointerEvents="auto">
+              <Text className="text-[20px] font-extrabold tracking-tight text-emerald">
+                {goalComposer.mode === "goal"
+                  ? "Create a goal"
+                  : goalComposer.streakGoal
+                    ? "Edit streak"
+                    : "Create a streak"}
+              </Text>
+              <TextInput
+                ref={goalInputRef}
+                autoFocus
+                className="mt-3.5 min-h-[48px] rounded-2xl bg-canvas px-4 py-3 text-[15px] text-emerald"
+                placeholder={goalComposer.mode === "goal" ? "What do you want to achieve?" : "What habit do you want to build?"}
+                placeholderTextColor="#96A3A2"
+                value={goalNameDraft}
+                onChangeText={setGoalNameDraft}
+                maxLength={15}
+                returnKeyType={goalComposer.mode === "goal" ? "next" : "done"}
+                onSubmitEditing={() => {
+                  if (goalComposer.mode === "streaks") void saveGoalComposer();
+                }}
+                accessibilityLabel={goalComposer.mode === "goal" ? "Goal name" : "Streak name"}
+              />
+              <Text className="mt-1.5 text-right text-[11px] font-semibold text-muted">
+                {goalNameDraft.length}/15
+              </Text>
+
+              {goalComposer.mode === "goal" ? (
+                <>
+                  <View className="mt-2.5 flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2.5">
+                      <TextInput
+                        className="min-h-[44px] w-[96px] rounded-2xl bg-canvas px-4 py-2.5 text-center text-[14px] font-semibold text-emerald"
+                        placeholder="duration"
+                        placeholderTextColor="#96A3A2"
+                        value={goalDaysDraft}
+                        onChangeText={(value) => setGoalDaysDraft(value.replace(/[^0-9]/g, ""))}
+                        keyboardType="number-pad"
+                        maxLength={5}
+                        accessibilityLabel="Duration in days"
+                      />
+                      <Text className="text-[14px] font-bold text-emerald">days</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => void saveGoalComposer()}
+                      disabled={!canSaveGoalComposer}
+                      accessibilityRole="button"
+                      accessibilityLabel="save goal"
+                      className={`min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80 ${canSaveGoalComposer ? "bg-emerald" : "bg-[#E2E7E3]"}`}
+                    >
+                      <Text className={`text-[13px] font-extrabold ${canSaveGoalComposer ? "text-leaf" : "text-muted"}`}>
+                        save goal
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <View className="mt-3.5 flex-row items-center gap-1.5">
+                    <Info size={14} color="#75858A" strokeWidth={2} />
+                    <Text className="text-[12px] font-medium text-muted">
+                      decrements once per day automatically
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <View className="mt-2.5 flex-row items-center justify-end">
+                  <Pressable
+                    onPress={() => void saveGoalComposer()}
+                    disabled={!canSaveGoalComposer}
+                    accessibilityRole="button"
+                    accessibilityLabel="save streak"
+                    className={`min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80 ${canSaveGoalComposer ? "bg-emerald" : "bg-[#E2E7E3]"}`}
+                  >
+                    <Text className={`text-[13px] font-extrabold ${canSaveGoalComposer ? "text-leaf" : "text-muted"}`}>
+                      save streak
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           </KeyboardAvoidingView>
         </View> : null}

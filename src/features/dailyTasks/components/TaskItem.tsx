@@ -25,7 +25,10 @@ interface TaskItemProps {
 
 function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false }: TaskItemProps) {
   const [titleLines, setTitleLines] = useState<StrikeLine[]>([]);
-  const completedDate = task.completedAt ? new Date(task.completedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
+  const completedAtDate = task.completedAt ? new Date(task.completedAt) : null;
+  const completedTimestamp = completedAtDate
+    ? `${completedAtDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${completedAtDate.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })}`
+    : null;
   const handleTitleLayout = useCallback((event: TextLayoutEvent) => {
     setTitleLines(event.nativeEvent.lines);
   }, []);
@@ -58,7 +61,7 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
           />
         )) : null}
       </View>
-      {showCompletedDate && completedDate ? <Text className="mt-0.5 text-[11px] font-medium text-muted">Completed {completedDate}</Text> : null}
+      {showCompletedDate && completedTimestamp ? <Text className="mt-0.5 text-[11px] font-medium text-muted">Completed on {completedTimestamp}</Text> : null}
     </Pressable>
     <Pressable onPress={() => onDelete(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} hitSlop={8} className="ml-2 h-10 w-10 items-center justify-center rounded-xl active:bg-[#FBEFED]">
       <Trash2 size={17} color="#B26A5D" strokeWidth={1.8} />

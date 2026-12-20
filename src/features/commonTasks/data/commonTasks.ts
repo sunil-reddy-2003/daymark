@@ -10,7 +10,7 @@ export async function listCommonTasks(): Promise<CommonTask[]> {
 export async function createCommonTask(title: string): Promise<void> {
   const now = new Date().toISOString();
   const position = tasks.reduce((max, task) => Math.max(max, task.position), -1) + 1;
-  tasks = [...tasks, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, title, completed: false, position, createdAt: now, updatedAt: now }];
+  tasks = [...tasks, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, title, completed: false, completedAt: null, position, createdAt: now, updatedAt: now }];
 }
 
 export async function updateCommonTask(id: string, title: string): Promise<void> {
@@ -20,7 +20,7 @@ export async function updateCommonTask(id: string, title: string): Promise<void>
 
 export async function toggleCommonTask(id: string): Promise<void> {
   const now = new Date().toISOString();
-  tasks = tasks.map((task) => task.id === id ? { ...task, completed: !task.completed, updatedAt: now } : task);
+  tasks = tasks.map((task) => task.id === id ? { ...task, completed: !task.completed, completedAt: !task.completed ? now : null, updatedAt: now } : task);
 }
 
 export async function deleteCommonTask(id: string): Promise<void> {

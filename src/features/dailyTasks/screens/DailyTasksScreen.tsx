@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Modal, PanResponder, Pressable, Text, View } from "react-native";
 import DraggableFlatList, { RenderItemParams } from "react-native-draggable-flatlist";
 import Animated, { FadeIn, FadeInDown, FadeOutUp, LinearTransition } from "react-native-reanimated";
-import { ArrowDownWideNarrow, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Ellipsis, Plus, RefreshCw } from "lucide-react-native";
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Plus, RefreshCw } from "lucide-react-native";
 import { listTaskDates } from "../data/dailyTasks";
 import ScreenHeader from "../../../components/ScreenHeader";
-import TaskEditor from "../components/TaskEditor";
 import TaskItem from "../components/TaskItem";
 import { useDailyTasks } from "../hooks/useDailyTasks";
 import { Task } from "../types/task";
+
+interface DailyTasksScreenProps {
+  composerVisible: boolean;
+  onOpenComposer: (initialTitle: string, isEditing: boolean, onSave: (title: string) => Promise<void>) => void;
+}
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -23,15 +27,12 @@ function shiftDate(date: Date, days: number): Date {
 type DailyListRow = { kind: "task"; task: Task } | { kind: "completed-header" };
 const NOOP = () => undefined;
 
-export default function DailyTasksScreen() {
+export default function DailyTasksScreen({ composerVisible, onOpenComposer }: DailyTasksScreenProps) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedKey = dateKey(selectedDate);
   const { tasks, loading, error, addTask, updateTask, toggleTask, deleteTask, restoreTask, reorderTasks, refresh } = useDailyTasks(selectedKey);
-  const [editorVisible, setEditorVisible] = useState(false);
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [deletedTask, setDeletedTask] = useState<Task | null>(null);
   const [completedExpanded, setCompletedExpanded] = useState(false);
-  const [alphabeticalSort, setAlphabeticalSort] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -39,7 +40,7 @@ export default function DailyTasksScreen() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeTasks = useMemo(() => tasks.filter((task) => !task.completed), [tasks]);
-  const pendingTasks = useMemo(() => alphabeticalSort ? [...activeTasks].sort((a, b) => a.title.localeCompare(b.title)) : activeTasks, [activeTasks, alphabeticalSort]);
+  const pendingTasks = activeTasks;
   const completedTasks = useMemo(() => tasks.filter((task) => task.completed), [tasks]);
   const listRows = useMemo<DailyListRow[]>(() => [
     ...pendingTasks.map((task): DailyListRow => ({ kind: "task", task })),
@@ -93,12 +94,11 @@ export default function DailyTasksScreen() {
     setSelectedDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day));
     setCalendarVisible(false);
   };
-  const saveTask = async (title: string) => {
-    if (editingTask) await updateTask(editingTask.id, title);
-    else await addTask(title);
-    setEditorVisible(false);
-    setEditingTask(null);
-  };
+  const openNewTask = useCallback(() => {
+    onOpenComposer("", false, async (title) => {
+      await addTask(title);
+    });
+  }, [addTask, onOpenComposer]);
   const handleDelete = useCallback((task: Task) => {
     void (async () => {
       const removed = await deleteTask(task.id);
@@ -108,11 +108,14 @@ export default function DailyTasksScreen() {
       undoTimer.current = setTimeout(() => setDeletedTask(null), 5000);
     })();
   }, [deleteTask]);
-  const editTask = useCallback((task: Task) => { setEditingTask(task); setEditorVisible(true); }, []);
+  const editTask = useCallback((task: Task) => {
+    onOpenComposer(task.title, true, async (title) => {
+      await updateTask(task.id, title);
+    });
+  }, [onOpenComposer, updateTask]);
   const toggleFromList = useCallback((id: string) => {
-    if (activeTasks.some((task) => task.id === id)) setCompletedExpanded(true);
     void toggleTask(id);
-  }, [activeTasks, toggleTask]);
+  }, [toggleTask]);
   const renderTask = useCallback(({ item, drag, isActive }: RenderItemParams<DailyListRow>) => {
     if (item.kind === "completed-header") return <Animated.View layout={LinearTransition.duration(220)} className={`mx-5 mt-3 border-line bg-white ${completedExpanded ? "rounded-t-[22px] border-l border-r border-t" : "rounded-[22px] border"}`}>
       <Pressable onPress={() => setCompletedExpanded((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: completedExpanded }} className="flex-row items-center justify-between px-4 py-4">
@@ -136,11 +139,25 @@ export default function DailyTasksScreen() {
   const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] border-l border-r border-t border-line bg-white px-4 pb-2 pt-4">
     <View className="flex-row items-center justify-between">
       <View><Text className="text-[17px] font-extrabold text-emerald">Your tasks</Text><Text className="mt-0.5 text-[11px] text-muted">{activeTasks.length} pending</Text></View>
-      <View className="flex-row items-center gap-1.5">
-        <Pressable className="h-9 w-9 items-center justify-center rounded-xl bg-canvas" onPress={() => setAlphabeticalSort((sorted) => !sorted)} accessibilityRole="button" accessibilityLabel={alphabeticalSort ? "Sort manually" : "Sort alphabetically"}><ArrowDownWideNarrow size={17} color={alphabeticalSort ? "#203D43" : "#75858A"} /></Pressable>
-        <Pressable className="h-9 w-9 items-center justify-center rounded-xl bg-canvas" onPress={() => Alert.alert("Task list options", "Choose how to arrange your pending tasks.", [{ text: "Manual order", onPress: () => setAlphabeticalSort(false) }, { text: "Alphabetical", onPress: () => setAlphabeticalSort(true) }, { text: "Cancel", style: "cancel" }])} accessibilityRole="button" accessibilityLabel="More task list options"><Ellipsis size={18} color="#75858A" /></Pressable>
-        <Pressable className="ml-1 flex-row items-center gap-1.5 rounded-xl bg-emerald px-3 py-2 active:opacity-80" onPress={() => { setEditingTask(null); setEditorVisible(true); }}><Plus size={14} color="#CDFF9B" strokeWidth={2.8} /><Text className="text-[11px] font-bold text-leaf">Add</Text></Pressable>
-      </View>
+      <Pressable
+        onPress={openNewTask}
+        accessibilityRole="button"
+        accessibilityLabel="Add task"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          minWidth: 74,
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          borderRadius: 12,
+          backgroundColor: "#203D43",
+        }}
+        className="active:opacity-80"
+      >
+        <Plus size={14} color="#CDFF9B" strokeWidth={2.8} style={{ marginRight: 5 }} />
+        <Text style={{ fontSize: 12, fontWeight: "700", color: "#CDFF9B" }}>Add</Text>
+      </Pressable>
     </View>
   </View>;
   const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] border border-line bg-white px-6 py-6">
@@ -149,7 +166,26 @@ export default function DailyTasksScreen() {
     </View>
     <Text className="text-center text-[17px] font-extrabold text-emerald">{completedTasks.length ? "All tasks completed" : "No tasks yet"}</Text>
     <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5 text-muted">{completedTasks.length ? "Nice work!" : "Add your to-dos and keep track of them."}</Text>
-    <Pressable className="mt-4 flex-row items-center gap-1.5 rounded-xl bg-emerald px-4 py-2.5 active:opacity-80" onPress={() => { setEditingTask(null); setEditorVisible(true); }}><Plus size={15} color="#CDFF9B" strokeWidth={2.7} /><Text className="text-[12px] font-bold text-leaf">Add task</Text></Pressable>
+    <Pressable
+      onPress={openNewTask}
+      accessibilityRole="button"
+      accessibilityLabel="Add task"
+      style={{
+        marginTop: 16,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        minWidth: 108,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 12,
+        backgroundColor: "#203D43",
+      }}
+      className="active:opacity-80"
+    >
+      <Plus size={15} color="#CDFF9B" strokeWidth={2.7} style={{ marginRight: 6 }} />
+      <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#CDFF9B" }}>Add task</Text>
+    </Pressable>
   </View>;
   const header = <View className="pb-1">
     <View className="mx-5 mb-3 flex-row items-center justify-between rounded-[20px] border border-line bg-white px-3 py-2.5">
@@ -169,7 +205,7 @@ export default function DailyTasksScreen() {
     return [...Array(new Date(year, month, 1).getDay()).fill(null), ...Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, index) => index + 1)];
   })();
 
-  return <View className="flex-1 bg-canvas" {...panHandlers}>
+  return <View className="flex-1 bg-canvas" pointerEvents={composerVisible ? "none" : "auto"} {...panHandlers}>
     <ScreenHeader
       title={selectedKey === todayKey ? "Today" : selectedDate.toLocaleDateString("en-IN", { weekday: "long" })}
       subtitle="Plan your daily focus."
@@ -185,7 +221,7 @@ export default function DailyTasksScreen() {
       data={listRows}
       keyExtractor={(item) => item.kind === "task" ? item.task.id : item.kind}
       renderItem={renderTask}
-      onDragEnd={({ data }) => { setAlphabeticalSort(false); void reorderTasks(data.flatMap((row) => row.kind === "task" && !row.task.completed ? [row.task] : [])); }}
+      onDragEnd={({ data }) => { void reorderTasks(data.flatMap((row) => row.kind === "task" && !row.task.completed ? [row.task] : [])); }}
       ListHeaderComponent={header}
       ListEmptyComponent={undefined}
       contentContainerStyle={{ paddingTop: 4, paddingBottom: 26, flexGrow: 1 }}
@@ -197,9 +233,15 @@ export default function DailyTasksScreen() {
       overScrollMode="always"
     />}
     {deletedTask ? <View className="absolute bottom-4 left-5 right-5 flex-row items-center justify-between rounded-2xl bg-emerald px-4 py-3.5"><Text className="text-[13px] font-semibold text-white">Task deleted</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold text-leaf">Undo</Text></Pressable></View> : null}
-    <TaskEditor key={`${editorVisible ? "open" : "closed"}:${editingTask?.id ?? "new"}`} visible={editorVisible} initialTitle={editingTask?.title ?? ""} onCancel={() => { setEditorVisible(false); setEditingTask(null); }} onSave={saveTask} />
     <Modal visible={calendarVisible} transparent animationType="fade" onRequestClose={() => setCalendarVisible(false)}>
-      <View className="flex-1 justify-center bg-emerald/45 px-5"><Animated.View entering={FadeIn.duration(180)}><View className="rounded-[26px] bg-white p-5 shadow-2xl">
+      <View className="flex-1 justify-center bg-emerald/45 px-5">
+        <Pressable
+          className="absolute inset-0"
+          onPress={() => setCalendarVisible(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close calendar"
+        />
+        <Animated.View entering={FadeIn.duration(180)}><View className="rounded-[26px] bg-white p-5 shadow-2xl">
         <View className="mb-4 flex-row items-center justify-between"><Pressable className="h-10 w-10 items-center justify-center rounded-xl bg-canvas" onPress={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={20} color="#203D43" /></Pressable><View className="items-center"><Text className="text-[17px] font-extrabold text-emerald">{calendarMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</Text><Text className="mt-0.5 text-[10px] text-muted">{calendarLoading ? "Loading dates…" : "Leaf dates have tasks"}</Text></View><Pressable className="h-10 w-10 items-center justify-center rounded-xl bg-canvas" onPress={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={20} color="#203D43" /></Pressable></View>
         <View className="mb-1 flex-row">{["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <Text key={`${day}-${index}`} className="w-[14.2857%] py-2 text-center text-[10px] font-bold text-muted">{day}</Text>)}</View>
         <View className="flex-row flex-wrap">{calendarCells.map((day, index) => {

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   KeyboardAvoidingView,
   LayoutChangeEvent,
@@ -25,6 +24,7 @@ import {
   CalendarDays,
   Check,
   Flame,
+  Info,
   Pause,
   Play,
   Plus,
@@ -32,11 +32,9 @@ import {
   SquarePen,
   Target,
   Trash2,
+  X,
 } from "lucide-react-native";
 import ScreenHeader from "../../../components/ScreenHeader";
-import { isLateInDay } from "../domain/dates";
-import { useGoals } from "../hooks/useGoals";
-import { useStreaks } from "../hooks/useStreaks";
 import {
   cancelPauseReminder,
   cancelStreakReminder,
@@ -47,34 +45,69 @@ import {
 import { CountdownGoal, StreakGoal } from "../types/goal";
 import { syncCountdownGoalWidget, syncStreakGoalWidget } from "../../../widgets/goalsWidgetsBridge";
 
-type GoalsMode = "countdown" | "streaks";
+export type GoalsMode = "goal" | "streaks";
 
-interface GoalEditorState {
+export interface GoalComposerRequest {
   mode: GoalsMode;
-  countdownGoal: CountdownGoal | null;
-  streakGoal: StreakGoal | null;
+  streakGoal?: StreakGoal | null;
+}
+
+interface DeleteConfirmState {
+  kind: GoalsMode;
+  id: string;
   name: string;
-  days: string;
+}
+
+interface GoalsScreenProps {
+  goals: CountdownGoal[];
+  goalsLoading: boolean;
+  goalsError: string | null;
+  refreshGoals: () => Promise<void>;
+  pauseGoal: (goal: CountdownGoal) => Promise<void>;
+  resumeGoal: (goal: CountdownGoal) => Promise<void>;
+  removeGoal: (id: string) => Promise<void>;
+  streaks: StreakGoal[];
+  streaksLoading: boolean;
+  streaksError: string | null;
+  refreshStreaks: () => Promise<void>;
+  checkInStreak: (id: string) => Promise<void>;
+  removeStreak: (id: string) => Promise<void>;
+  composerVisible: boolean;
+  onOpenComposer: (request: GoalComposerRequest) => void;
 }
 
 const PAGE_SPRING = { damping: 22, stiffness: 210, mass: 0.8 };
 const SEGMENT_PADDING = 4;
 
-export default function GoalsScreen() {
-  const [mode, setMode] = useState<GoalsMode>("countdown");
+export default function GoalsScreen({
+  goals,
+  goalsLoading,
+  goalsError,
+  refreshGoals,
+  pauseGoal,
+  resumeGoal,
+  removeGoal,
+  streaks,
+  streaksLoading,
+  streaksError,
+  refreshStreaks,
+  checkInStreak,
+  removeStreak,
+  composerVisible,
+  onOpenComposer,
+}: GoalsScreenProps) {
+  const [mode, setMode] = useState<GoalsMode>("goal");
   const [pagerWidth, setPagerWidth] = useState(() => Math.round(Dimensions.get("window").width));
   const [segmentWidth, setSegmentWidth] = useState(0);
-  const { goals, loading: goalsLoading, error: goalsError, refresh: refreshGoals, addGoal, pause, resume, remove } = useGoals();
-  const { streaks, loading: streaksLoading, error: streaksError, refresh: refreshStreaks, addStreak, editStreak, checkIn, removeStreak } = useStreaks();
-  const [editor, setEditor] = useState<GoalEditorState | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmState | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [celebratedIds, setCelebratedIds] = useState<Set<string>>(() => new Set());
-  const lateNow = isLateInDay();
 
-  // 0 = countdown, 1 = streaks
+  // 0 = goal, 1 = streaks
   const pageProgress = useSharedValue(0);
 
   useEffect(() => {
-    pageProgress.value = withSpring(mode === "countdown" ? 0 : 1, PAGE_SPRING);
+    pageProgress.value = withSpring(mode === "goal" ? 0 : 1, PAGE_SPRING);
   }, [mode, pageProgress]);
 
   const selectMode = useCallback((next: GoalsMode) => {
@@ -114,7 +147,7 @@ export default function GoalsScreen() {
           const goStreaks =
             event.velocityX < -420 ||
             (event.velocityX <= 420 && pageProgress.value > (swipeStartProgress.value < 0.5 ? threshold : 1 - threshold));
-          const target: GoalsMode = goStreaks ? "streaks" : "countdown";
+          const target: GoalsMode = goStreaks ? "streaks" : "goal";
           pageProgress.value = withSpring(goStreaks ? 1 : 0, PAGE_SPRING);
           runOnJS(selectMode)(target);
         }),
@@ -159,73 +192,80 @@ export default function GoalsScreen() {
     }
   }, [streaksLoading, sortedStreaks]);
 
-  const openNew = () => {
-    setEditor({ mode, countdownGoal: null, streakGoal: null, name: "", days: "30" });
-  };
-  const openEditStreak = (goal: StreakGoal) => {
-    setEditor({ mode: "streaks", countdownGoal: null, streakGoal: goal, name: goal.name, days: "" });
-  };
+  const openDeleteGoal = useCallback((goal: CountdownGoal) => {
+    setDeleteConfirmText("");
+    setDeleteTarget({ kind: "goal", id: goal.id, name: goal.name });
+  }, []);
 
-  const save = async () => {
-    if (!editor) return;
-    const name = editor.name.trim();
-    if (!name || name.length > 15) return;
-    if (editor.mode === "countdown") {
-      await addGoal(name, Number(editor.days));
+  const openDeleteStreak = useCallback((goal: StreakGoal) => {
+    setDeleteConfirmText("");
+    setDeleteTarget({ kind: "streaks", id: goal.id, name: goal.name });
+  }, []);
+
+  const closeDeleteModal = useCallback(() => {
+    setDeleteTarget(null);
+    setDeleteConfirmText("");
+  }, []);
+
+  const confirmDelete = useCallback(() => {
+    if (!deleteTarget || deleteConfirmText !== deleteTarget.name) return;
+    if (deleteTarget.kind === "goal") {
+      void cancelPauseReminder(deleteTarget.id);
+      void removeGoal(deleteTarget.id);
     } else {
-      if (editor.streakGoal) await editStreak(editor.streakGoal.id, name);
-      else await addStreak(name);
+      void cancelStreakReminder(deleteTarget.id);
+      void removeStreak(deleteTarget.id);
     }
-    setEditor(null);
-  };
+    closeDeleteModal();
+  }, [closeDeleteModal, deleteConfirmText, deleteTarget, removeGoal, removeStreak]);
 
-  const confirmDeleteCountdown = (goal: CountdownGoal) =>
-    Alert.alert("Delete goal?", `“${goal.name}” and its pause history will be deleted.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          void cancelPauseReminder(goal.id);
-          void remove(goal.id);
-        },
-      },
-    ]);
-
-  const confirmDeleteStreak = (goal: StreakGoal) =>
-    Alert.alert("Delete streak?", `“${goal.name}” and its current streak will be deleted.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          void cancelStreakReminder(goal.id);
-          void removeStreak(goal.id);
-        },
-      },
-    ]);
-
-  const togglePause = (goal: CountdownGoal) => {
-    if (goal.status === "paused") {
-      void cancelPauseReminder(goal.id);
-      void resume(goal);
-    } else if (goal.status === "active") {
-      void schedulePauseReminder(goal);
-      void pause(goal);
-    }
-  };
-
-  const isEditing = Boolean(editor?.countdownGoal || editor?.streakGoal);
-  const canSave = Boolean(
-    editor?.name.trim() &&
-      (editor.mode === "streaks" ||
-        editor.countdownGoal ||
-        (Number(editor.days) > 0 && Number(editor.days) <= 36500)),
+  const togglePause = useCallback(
+    (goal: CountdownGoal) => {
+      if (goal.status === "paused") {
+        void cancelPauseReminder(goal.id);
+        void resumeGoal(goal);
+      } else if (goal.status === "active") {
+        void schedulePauseReminder(goal);
+        void pauseGoal(goal);
+      }
+    },
+    [pauseGoal, resumeGoal],
   );
+
   const checkedInCount = streaks.filter((s) => s.checkedInToday).length;
+  const streaksLeftCount = Math.max(0, streaks.length - checkedInCount);
+  const activeGoalsCount = goals.filter((goal) => goal.status === "active").length;
+  const pausedGoalsCount = goals.filter((goal) => goal.status === "paused").length;
+
+  const goalStatus = useMemo(() => {
+    if (goals.length === 0) return null;
+    if (pausedGoalsCount > 0 && activeGoalsCount === 0) {
+      return { label: "All goals inactive", tone: "warn" as const, showCheck: false };
+    }
+    if (pausedGoalsCount === 1) {
+      return { label: "1 goal inactive", tone: "warn" as const, showCheck: false };
+    }
+    if (pausedGoalsCount > 1) {
+      return { label: `${pausedGoalsCount} goals inactive`, tone: "warn" as const, showCheck: false };
+    }
+    if (activeGoalsCount > 0) {
+      return { label: "All goals active", tone: "good" as const, showCheck: false };
+    }
+    return { label: "All goals achieved", tone: "good" as const, showCheck: true };
+  }, [activeGoalsCount, goals.length, pausedGoalsCount]);
+
+  const streaksStatus = useMemo(() => {
+    if (streaks.length === 0) return null;
+    if (streaksLeftCount > 0) {
+      return { label: `${streaksLeftCount} left today`, tone: "warn" as const, showCheck: false };
+    }
+    return { label: "All done", tone: "good" as const, showCheck: true };
+  }, [streaks.length, streaksLeftCount]);
+
+  const canConfirmDelete = Boolean(deleteTarget && deleteConfirmText === deleteTarget.name);
 
   return (
-    <View className="flex-1 bg-canvas">
+    <View className="flex-1 bg-canvas" pointerEvents={composerVisible ? "none" : "auto"}>
       <ScreenHeader title="Keep becoming" subtitle="Time moves at your pace." />
 
       <View className="px-5 pb-3">
@@ -251,14 +291,14 @@ export default function GoalsScreen() {
             />
           ) : null}
           <Pressable
-            onPress={() => selectMode("countdown")}
+            onPress={() => selectMode("goal")}
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === "countdown" }}
+            accessibilityState={{ selected: mode === "goal" }}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
           >
-            <Target size={15} color={mode === "countdown" ? "#CDFF9B" : "#75858A"} />
-            <Text className={`text-[12px] font-bold ${mode === "countdown" ? "text-leaf" : "text-muted"}`}>
-              Countdown
+            <Target size={15} color={mode === "goal" ? "#CDFF9B" : "#75858A"} />
+            <Text className={`text-[12px] font-bold ${mode === "goal" ? "text-leaf" : "text-muted"}`}>
+              Goal
             </Text>
           </Pressable>
           <Pressable
@@ -283,24 +323,18 @@ export default function GoalsScreen() {
               pagerTrackStyle,
             ]}
           >
-            {/* Countdown page */}
+            {/* Goal page */}
             <View style={{ width: pagerWidth, flex: 1 }}>
-              <View className="px-5 pb-4">
-                <View className="flex-row items-center gap-3 rounded-[20px] bg-emerald p-4">
-                  <View className="h-10 w-10 items-center justify-center rounded-2xl bg-white/10">
-                    <Target size={21} color="#CDFF9B" />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[13px] font-bold text-white">Your challenges</Text>
-                    <Text className="mt-0.5 text-[11px] text-white/65">
-                      {goals.length} {goals.length === 1 ? "goal" : "goals"} · auto-decrements daily
-                    </Text>
-                  </View>
-                  <Text className="text-[22px] font-extrabold text-leaf">
-                    {goals.filter((goal) => goal.status === "active").length}
-                  </Text>
+              {goalStatus ? (
+                <View className="px-5 pb-3">
+                  <StatusPillBar
+                    icon={Target}
+                    label={goalStatus.label}
+                    tone={goalStatus.tone}
+                    showCheck={goalStatus.showCheck}
+                  />
                 </View>
-              </View>
+              ) : null}
 
               {goalsLoading ? (
                 <View className="flex-1 items-center justify-center">
@@ -320,7 +354,7 @@ export default function GoalsScreen() {
                   </View>
                   <Text className="text-center text-[19px] font-extrabold text-emerald">Choose a direction</Text>
                   <Text className="mt-2 max-w-[270px] text-center text-[13px] leading-5 text-muted">
-                    Create a countdown for a challenge you care about. It decrements once per day automatically.
+                    Create a goal you care about. It decrements once per day automatically.
                   </Text>
                 </View>
               ) : (
@@ -331,7 +365,7 @@ export default function GoalsScreen() {
                       goal={goal}
                       index={index}
                       onTogglePause={() => togglePause(goal)}
-                      onDelete={() => confirmDeleteCountdown(goal)}
+                      onDelete={() => openDeleteGoal(goal)}
                     />
                   ))}
                 </ScrollView>
@@ -340,20 +374,16 @@ export default function GoalsScreen() {
 
             {/* Streaks page */}
             <View style={{ width: pagerWidth, flex: 1 }}>
-              <View className="px-5 pb-4">
-                <View className="flex-row items-center gap-3 rounded-[20px] bg-emerald p-4">
-                  <View className="h-10 w-10 items-center justify-center rounded-2xl bg-white/10">
-                    <Flame size={21} color="#CDFF9B" />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[13px] font-bold text-white">Daily streaks</Text>
-                    <Text className="mt-0.5 text-[11px] text-white/65">
-                      {checkedInCount} of {streaks.length} checked in today
-                    </Text>
-                  </View>
-                  <Text className="text-[22px] font-extrabold text-leaf">{checkedInCount}</Text>
+              {streaksStatus ? (
+                <View className="px-5 pb-3">
+                  <StatusPillBar
+                    icon={Flame}
+                    label={streaksStatus.label}
+                    tone={streaksStatus.tone}
+                    showCheck={streaksStatus.showCheck}
+                  />
                 </View>
-              </View>
+              ) : null}
 
               {streaksLoading ? (
                 <View className="flex-1 items-center justify-center">
@@ -383,10 +413,9 @@ export default function GoalsScreen() {
                       key={goal.id}
                       goal={goal}
                       index={index}
-                      lateNow={lateNow}
-                      onEdit={() => openEditStreak(goal)}
-                      onCheckIn={() => void checkIn(goal.id)}
-                      onDelete={() => confirmDeleteStreak(goal)}
+                      onEdit={() => onOpenComposer({ mode: "streaks", streakGoal: goal })}
+                      onCheckIn={() => void checkInStreak(goal.id)}
+                      onDelete={() => openDeleteStreak(goal)}
                     />
                   ))}
                 </ScrollView>
@@ -397,76 +426,132 @@ export default function GoalsScreen() {
       </GestureDetector>
 
       {/* Floating + button matching Home screen */}
-      <Pressable
-        onPress={openNew}
-        accessibilityRole="button"
-        accessibilityLabel={mode === "countdown" ? "Create a countdown goal" : "Create a streak goal"}
-        className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl bg-emerald shadow-lg active:scale-95"
-      >
-        <Plus size={24} color="#CDFF9B" strokeWidth={2.5} />
-      </Pressable>
+      {!composerVisible ? (
+        <Pressable
+          onPress={() => onOpenComposer({ mode, streakGoal: null })}
+          accessibilityRole="button"
+          accessibilityLabel={mode === "goal" ? "Create a goal" : "Create a streak"}
+          className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl bg-emerald shadow-lg active:scale-95"
+        >
+          <Plus size={24} color="#CDFF9B" strokeWidth={2.5} />
+        </Pressable>
+      ) : null}
 
-      <Modal visible={editor !== null} transparent animationType="fade" onRequestClose={() => setEditor(null)}>
-        <KeyboardAvoidingView className="flex-1 items-center justify-center bg-emerald/45 px-6" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View className="w-full rounded-[26px] border border-line bg-white p-6 shadow-2xl">
-            <Text className="text-[21px] font-extrabold text-emerald">
-              {editor?.mode === "streaks"
-                ? isEditing ? "Edit streak" : "New streak"
-                : isEditing ? "Edit goal" : "New countdown"}
-            </Text>
-            <Text className="mb-5 mt-1 text-[13px] text-muted">
-              A short name (1–15 chars) keeps the focus clear.
-            </Text>
-            <TextInput
-              className="rounded-2xl border border-line bg-[#FAFBF9] px-4 py-3.5 text-[15px] text-emerald"
-              placeholder={editor?.mode === "streaks" ? "Habit or streak name" : "Goal name"}
-              placeholderTextColor="#75858A"
-              value={editor?.name ?? ""}
-              onChangeText={(name) => setEditor((current) => current ? { ...current, name } : current)}
-              maxLength={15}
-              autoFocus
-            />
-            <Text className="mt-1.5 text-right text-[11px] text-muted">{editor?.name.length ?? 0}/15</Text>
-            {editor?.mode === "countdown" && !editor.countdownGoal ? (
-              <>
-                <Text className="mb-2 mt-5 text-[12px] font-bold text-emerald">Duration in days</Text>
-                <View className="flex-row items-center gap-3">
-                  <TextInput
-                    className="w-28 rounded-2xl border border-line bg-[#FAFBF9] px-4 py-3.5 text-[15px] text-emerald"
-                    value={editor.days}
-                    onChangeText={(days) => setEditor((current) => current ? { ...current, days: days.replace(/[^0-9]/g, "") } : current)}
-                    keyboardType="number-pad"
-                    maxLength={5}
-                  />
-                  <Text className="text-[13px] font-semibold text-muted">days</Text>
-                </View>
-                <Text className="mt-2 text-[11px] leading-4 text-muted">
-                  Decrements once per day automatically. Dates follow your local calendar.
-                </Text>
-              </>
-            ) : null}
-            {editor?.mode === "streaks" && !editor.streakGoal ? (
-              <Text className="mt-4 text-[11px] leading-4 text-muted">
-                Starts at 0. Click once per day to add +1. Missing a day resets it to 0.
+      {/* GitHub-style Delete Confirmation Modal */}
+      <Modal
+        visible={deleteTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeDeleteModal}
+      >
+        <KeyboardAvoidingView
+          className="flex-1 items-center justify-center bg-black/45 px-5"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View
+            className="w-full rounded-[26px] border border-line bg-white p-6"
+            style={{
+              elevation: 16,
+              shadowColor: "#17363A",
+              shadowOpacity: 0.16,
+              shadowRadius: 20,
+              shadowOffset: { width: 0, height: 10 },
+            }}
+          >
+            <View className="flex-row items-center justify-between gap-3">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[20px] font-extrabold tracking-tight text-emerald">
+                Delete {deleteTarget?.name}
               </Text>
-            ) : null}
-            <View className="mt-6 flex-row justify-end gap-2.5">
-              <Pressable className="rounded-xl bg-canvas px-4 py-3" onPress={() => setEditor(null)}>
-                <Text className="text-[13px] font-bold text-emerald">Cancel</Text>
-              </Pressable>
               <Pressable
-                className={`rounded-xl px-5 py-3 ${canSave ? "bg-emerald" : "bg-emerald/40"}`}
-                onPress={() => void save()}
-                disabled={!canSave}
+                onPress={closeDeleteModal}
+                accessibilityRole="button"
+                accessibilityLabel="Close delete confirmation"
+                className="h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas active:opacity-70"
               >
-                <Text className="text-[13px] font-bold text-leaf">
-                  {editor?.mode === "streaks" ? "Save streak" : "Save goal"}
-                </Text>
+                <X size={18} color="#203D43" strokeWidth={2.2} />
               </Pressable>
+            </View>
+
+            <Text className="mt-4 text-[13.5px] leading-5 text-muted">
+              To confirm, type <Text className="font-extrabold text-emerald">“{deleteTarget?.name}”</Text> in the box below
+            </Text>
+
+            <TextInput
+              autoFocus
+              value={deleteConfirmText}
+              onChangeText={setDeleteConfirmText}
+              placeholder={deleteTarget?.name ?? ""}
+              placeholderTextColor="#A3B0AF"
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={15}
+              className="mt-3.5 rounded-2xl border border-line bg-[#FAFBF9] px-4 py-3.5 text-[15px] font-semibold text-emerald"
+              accessibilityLabel="Type name to confirm delete"
+            />
+
+            <Pressable
+              onPress={confirmDelete}
+              disabled={!canConfirmDelete}
+              accessibilityRole="button"
+              accessibilityLabel={deleteTarget?.kind === "goal" ? "delete this goal" : "delete this streak"}
+              className="mt-4 w-full items-center justify-center rounded-2xl py-3.5 active:opacity-85"
+              style={{
+                backgroundColor: canConfirmDelete ? "#C94B43" : "#F5DDD9",
+                borderWidth: 1,
+                borderColor: canConfirmDelete ? "#B43C35" : "#ECC6C0",
+              }}
+            >
+              <Text
+                className="text-[14px] font-extrabold"
+                style={{ color: canConfirmDelete ? "#FFFFFF" : "#BA7A72" }}
+              >
+                {deleteTarget?.kind === "goal" ? "delete this goal" : "delete this streak"}
+              </Text>
+            </Pressable>
+
+            <View className="mt-3.5 flex-row items-center gap-1.5">
+              <Info size={14} color="#75858A" strokeWidth={2} />
+              <Text className="text-[12px] font-medium text-muted">
+                This action cannot be undone.
+              </Text>
             </View>
           </View>
         </KeyboardAvoidingView>
       </Modal>
+    </View>
+  );
+}
+
+function StatusPillBar({
+  icon: Icon,
+  label,
+  tone,
+  showCheck = false,
+}: {
+  icon: typeof Target;
+  label: string;
+  tone: "good" | "warn";
+  showCheck?: boolean;
+}) {
+  const isGood = tone === "good";
+  const bg = isGood ? "#EBF7E3" : "#FCECE9";
+  const border = isGood ? "#CBE5BB" : "#F0CDC7";
+  const ink = isGood ? "#1E4B30" : "#8F3D34";
+  const divider = isGood ? "#B7D8A3" : "#E5B9B1";
+
+  return (
+    <View
+      className="w-full flex-row items-center rounded-full px-4 py-3"
+      style={{ backgroundColor: bg, borderWidth: 1, borderColor: border }}
+    >
+      <Icon size={17} color={ink} strokeWidth={2.2} />
+      <View className="mx-3 h-[18px] w-[1px]" style={{ backgroundColor: divider }} />
+      <View className="flex-1 flex-row items-center justify-center gap-1.5 pr-5">
+        <Text className="text-center text-[13.5px] font-extrabold tracking-tight" style={{ color: ink }}>
+          {label}
+        </Text>
+        {showCheck ? <Check size={15} color={ink} strokeWidth={2.8} /> : null}
+      </View>
     </View>
   );
 }
@@ -478,51 +563,71 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
   };
   const totalDays = Math.max(0, ordinal(goal.endDate) - ordinal(goal.startDate));
   const remaining = goal.status === "paused" ? goal.pausedRemainingDays ?? 0 : goal.remainingDays;
-  const progress = goal.status === "completed" ? 100 : totalDays === 0 ? 0 : Math.min(100, Math.max(0, Math.round(((totalDays - remaining) / totalDays) * 100)));
+  const elapsedDays = Math.max(0, totalDays - remaining);
+  const rawProgress = goal.status === "completed" ? 100 : totalDays === 0 ? 0 : Math.min(100, Math.max(0, (elapsedDays / totalDays) * 100));
+  const barProgress = goal.status === "completed" ? 100 : elapsedDays > 0 ? Math.max(2, rawProgress) : 0;
+  const progressLabel = Math.round(rawProgress);
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const pausedDays = goal.pausedSince ? Math.max(0, ordinal(today) - ordinal(goal.pausedSince.slice(0, 10))) : 0;
   const isPaused = goal.status === "paused";
   const isCompleted = goal.status === "completed";
 
-  const cardBg = isPaused ? "#E2D9C5" : isCompleted ? "#A9D29A" : "#93C08C";
-  const primaryInk = isPaused ? "#2C261B" : "#152822";
-  const secondaryInk = isPaused ? "#5C513F" : "#274137";
-  const trackBg = isPaused ? "#F4F0E6" : "#EDF3EA";
-  const fillBg = isPaused ? "#7C6A4E" : "#203D43";
+  const primaryInk = "#203D43";
+  const secondaryInk = "#75858A";
+  const iconAccent = isPaused ? "#9A6B32" : isCompleted ? "#2D7A4D" : "#203D43";
+  const iconBg = isPaused ? "#F8F1E4" : isCompleted ? "#EAF7E3" : "#EFF7E8";
+  const statusColor = isPaused ? "#9A6B32" : isCompleted ? "#2D7A4D" : "#5F7478";
+  const trackBg = isPaused ? "#F3ECE0" : "#EDF2EE";
+  const fillBg = isPaused ? "#B08448" : isCompleted ? "#2E9E5B" : "#203D43";
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
-      <View className="rounded-[28px] px-5 py-5" style={{ backgroundColor: cardBg }}>
+      <View
+        className="rounded-[24px] border border-line bg-white px-5 py-5"
+        style={{
+          elevation: 2,
+          shadowColor: "#17363A",
+          shadowOpacity: 0.05,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+        }}
+      >
         <View className="flex-row items-center justify-between">
           <View className="min-w-0 flex-1 flex-row items-center gap-3 pr-3">
-            <Target size={32} color={primaryInk} strokeWidth={2.2} />
+            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: iconBg }}>
+              <Target size={24} color={iconAccent} strokeWidth={2.2} />
+            </View>
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-[20px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
+              <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                 {goal.name}
               </Text>
-              <Text className="text-[11px] font-bold uppercase tracking-wider" style={{ color: secondaryInk }}>
+              <Text className="text-[11px] font-bold uppercase tracking-wider" style={{ color: statusColor }}>
                 {goal.status}
               </Text>
             </View>
           </View>
 
-          <View className="shrink-0 flex-row items-center gap-4">
+          <View className="shrink-0 flex-row items-center gap-2">
             <Pressable
               onPress={onTogglePause}
               disabled={isCompleted}
               accessibilityRole="button"
               accessibilityLabel={isPaused ? `Resume ${goal.name}` : isCompleted ? `${goal.name} completed` : `Pause ${goal.name}`}
-              className="min-w-[44px] items-center justify-center active:opacity-70 disabled:opacity-40"
+              style={{ minWidth: 56, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}
+              className="active:opacity-70 disabled:opacity-40"
             >
               {isPaused ? (
-                <Play size={22} color={primaryInk} strokeWidth={2.2} />
+                <Play size={20} color={primaryInk} strokeWidth={2.2} />
               ) : isCompleted ? (
-                <Check size={22} color={primaryInk} strokeWidth={2.4} />
+                <Check size={20} color="#2D7A4D" strokeWidth={2.4} />
               ) : (
-                <Pause size={22} color={primaryInk} strokeWidth={2.2} />
+                <Pause size={20} color={primaryInk} strokeWidth={2.2} />
               )}
-              <Text className="mt-1 text-[11px] font-bold" style={{ color: primaryInk }}>
+              <Text
+                className="mt-1 text-[11px] font-semibold"
+                style={{ color: secondaryInk, textAlign: "center", width: "100%" }}
+              >
                 {isPaused ? "resume" : isCompleted ? "done" : "pause"}
               </Text>
             </Pressable>
@@ -531,18 +636,22 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
               onPress={onDelete}
               accessibilityRole="button"
               accessibilityLabel={`Delete ${goal.name}`}
-              className="min-w-[44px] items-center justify-center active:opacity-70"
+              style={{ minWidth: 56, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}
+              className="active:opacity-70"
             >
-              <Trash2 size={22} color={primaryInk} strokeWidth={2.2} />
-              <Text className="mt-1 text-[11px] font-bold" style={{ color: primaryInk }}>
+              <Trash2 size={20} color="#B25E53" strokeWidth={2.1} />
+              <Text
+                className="mt-1 text-[11px] font-semibold text-[#B25E53]"
+                style={{ textAlign: "center", width: "100%" }}
+              >
                 delete
               </Text>
             </Pressable>
           </View>
         </View>
 
-        <View className="mt-5 flex-row items-end justify-between">
-          <View>
+        <View style={{ marginTop: 20, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
             <Text className="text-[22px] font-extrabold leading-6" style={{ color: primaryInk }}>
               {isCompleted ? "Done" : remaining === 0 ? "Today" : `${remaining}`}
             </Text>
@@ -550,54 +659,90 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
               {isPaused
                 ? `Paused for ${pausedDays} ${pausedDays === 1 ? "day" : "days"}`
                 : isCompleted
-                  ? "Challenge achieved!"
+                  ? "Goal achieved!"
                   : remaining === 0
                     ? "Due today"
                     : "Days to go"}
             </Text>
+            <View style={{ marginTop: 14, height: 15, justifyContent: "center" }}>
+              <View style={{ height: 7, overflow: "hidden", borderRadius: 999, backgroundColor: trackBg }}>
+                <View style={{ height: "100%", borderRadius: 999, width: `${barProgress}%`, backgroundColor: fillBg }} />
+              </View>
+            </View>
           </View>
-          <View className="mb-0.5 flex-row items-center gap-1.5">
-            <CalendarDays size={20} color={primaryInk} strokeWidth={2.1} />
-            <Text className="text-[13px] font-extrabold" style={{ color: primaryInk }}>
-              {goal.endDate}
-            </Text>
-          </View>
-        </View>
 
-        <View className="mt-3.5 h-[7px] overflow-hidden rounded-full" style={{ backgroundColor: trackBg }}>
-          <View className="h-full rounded-full" style={{ width: `${progress}%`, backgroundColor: fillBg }} />
+          <View style={{ minWidth: 108, alignItems: "flex-start" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 14 }}>
+              <CalendarDays size={18} color={secondaryInk} strokeWidth={2} style={{ marginRight: 6 }} />
+              <Text className="text-[12.5px] font-bold" style={{ color: primaryInk }}>
+                {goal.endDate}
+              </Text>
+            </View>
+            <View style={{ width: "100%", height: 16, justifyContent: "center" }}>
+              <Text
+                style={{
+                  width: "100%",
+                  fontSize: 11.5,
+                  lineHeight: 16,
+                  fontWeight: "700",
+                  color: primaryInk,
+                  textAlign: "left",
+                }}
+              >
+                {progressLabel}% completed
+              </Text>
+            </View>
+          </View>
         </View>
       </View>
     </Animated.View>
   );
 }
 
-function StreakCard({ goal, index, lateNow, onEdit, onCheckIn, onDelete }: { goal: StreakGoal; index: number; lateNow: boolean; onEdit: () => void; onCheckIn: () => void; onDelete: () => void }) {
+function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: StreakGoal; index: number; onEdit: () => void; onCheckIn: () => void; onDelete: () => void }) {
   const checked = goal.checkedInToday;
-  const showSadWarning = !checked && lateNow;
   const displayCount = String(goal.streak).padStart(2, "0");
 
-  // Warm dusty terracotta before check-in; calm botanical green after check-in.
-  const cardBg = checked ? "#82BF7D" : "#C98780";
-  const primaryInk = checked ? "#14261E" : "#261514";
-  const statusInk = checked ? "#EEF7EA" : "#FBEFED";
-  const pillBg = checked ? "#EAF4E6" : "#F7ECEA";
-  const boxBorder = checked ? "#14261E" : "#261514";
+  const primaryInk = "#203D43";
+  const statusDot = checked ? "#2E9E5B" : "#D94B43";
+  const statusText = checked ? "Checked In" : "Check In";
+  const statusTextColor = checked ? "#2A7A49" : "#A6443B";
+  const flameColor = checked ? "#2E9E5B" : "#C95A4E";
+  const flameBg = checked ? "#EAF7E3" : "#FCECE9";
+  const pillBg = checked ? "#EBF7E3" : "#FCECE9";
+  const pillInk = checked ? "#1E4B30" : "#8F3D34";
+  const counterBg = checked ? "#F3FBF0" : "#FEF7F6";
+  const counterBorder = checked ? "#CBE5BB" : "#F0CDC7";
+  const counterInk = checked ? "#1E4B30" : "#8F3D34";
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
-      <View className="rounded-[28px] px-5 pb-4 pt-5" style={{ backgroundColor: cardBg }}>
+      <View
+        className="rounded-[24px] border border-line bg-white px-5 py-5"
+        style={{
+          elevation: 2,
+          shadowColor: "#17363A",
+          shadowOpacity: 0.05,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+        }}
+      >
         <View className="flex-row items-center">
           <View className="min-w-0 flex-1 pr-3">
-            <View className="flex-row items-center gap-2.5">
-              <Flame size={29} color={primaryInk} strokeWidth={2.2} />
+            <View className="flex-row items-center gap-3">
+              <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: flameBg }}>
+                <Flame size={23} color={flameColor} strokeWidth={2.2} />
+              </View>
               <View className="min-w-0 flex-1">
-                <Text numberOfLines={1} className="text-[20px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
+                <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                   {goal.name}
                 </Text>
-                <Text className="text-[11px] font-bold uppercase tracking-wider" style={{ color: statusInk }}>
-                  {checked ? "checked in" : "waiting today"}
-                </Text>
+                <View className="mt-0.5 flex-row items-center gap-1.5">
+                  <Text className="text-[12px] font-bold" style={{ color: statusTextColor }}>
+                    {statusText}
+                  </Text>
+                  <View className="h-2 w-2 rounded-full" style={{ backgroundColor: statusDot }} />
+                </View>
               </View>
             </View>
 
@@ -610,56 +755,48 @@ function StreakCard({ goal, index, lateNow, onEdit, onCheckIn, onDelete }: { goa
               style={{ backgroundColor: pillBg }}
             >
               {checked ? (
-                <Check size={16} color={primaryInk} strokeWidth={2.8} />
+                <Check size={16} color={pillInk} strokeWidth={2.8} />
               ) : (
-                <Pointer size={17} color={primaryInk} strokeWidth={2.1} />
+                <Pointer size={17} color={pillInk} strokeWidth={2.1} />
               )}
-              <Text className="text-[12.5px] font-extrabold" style={{ color: primaryInk }}>
+              <Text className="text-[12.5px] font-extrabold" style={{ color: pillInk }}>
                 {checked ? "Done today" : "tap to check in"}
               </Text>
             </Pressable>
           </View>
 
           <View
-            className="mr-3.5 w-[86px] items-center justify-center rounded-[22px] py-3"
-            style={{ borderWidth: 1.8, borderColor: boxBorder }}
+            className="mr-3 w-[80px] items-center justify-center rounded-[20px] py-3"
+            style={{ backgroundColor: counterBg, borderWidth: 1.5, borderColor: counterBorder }}
           >
-            <Text className="text-[28px] font-extrabold leading-8 text-white">
+            <Text className="text-[26px] font-extrabold leading-8" style={{ color: counterInk }}>
               {displayCount}
             </Text>
-            <Text className="text-[17px] font-extrabold leading-5 text-white">
+            <Text className="text-[13px] font-bold leading-4" style={{ color: counterInk }}>
               {goal.streak === 1 ? "Day" : "Days"}
             </Text>
           </View>
 
-          <View className="shrink-0 items-center justify-between gap-4">
+          <View className="shrink-0 items-center justify-between gap-3">
             <Pressable
               onPress={onEdit}
               accessibilityRole="button"
               accessibilityLabel={`Edit ${goal.name}`}
-              className="h-9 w-9 items-center justify-center rounded-xl active:opacity-70"
+              className="h-9 w-9 items-center justify-center rounded-xl active:bg-canvas"
             >
-              <SquarePen size={22} color={primaryInk} strokeWidth={2.1} />
+              <SquarePen size={20} color="#5B6E73" strokeWidth={2.1} />
             </Pressable>
 
             <Pressable
               onPress={onDelete}
               accessibilityRole="button"
               accessibilityLabel={`Delete ${goal.name}`}
-              className="h-9 w-9 items-center justify-center rounded-xl active:opacity-70"
+              className="h-9 w-9 items-center justify-center rounded-xl active:bg-[#FBEFED]"
             >
-              <Trash2 size={22} color={primaryInk} strokeWidth={2.1} />
+              <Trash2 size={20} color="#B25E53" strokeWidth={2.1} />
             </Pressable>
           </View>
         </View>
-
-        <Text className="mt-3.5 text-[11.5px] font-bold" style={{ color: primaryInk }}>
-          {checked
-            ? "Well done! You're showing up for yourself. 💚"
-            : showSadWarning
-              ? "😢 Don't forget today! Tap before midnight to keep your streak."
-              : "Small steps count. Check in and keep your streak alive! 🔥"}
-        </Text>
       </View>
     </Animated.View>
   );
