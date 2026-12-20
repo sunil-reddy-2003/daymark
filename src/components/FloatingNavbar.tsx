@@ -52,11 +52,11 @@ const VALLEY_CTRL = 40;
 const VALLEY_DEPTH = 52; // dips down from TOP_Y (22) to 74, leaving 6px gap under the 66px circle
 
 const COLORS = {
-  surface: "#FFFDF7",
-  leaf: "#CDFF9B",
-  emerald: "#203D43",
-  muted: "#75858A",
-  shadow: "#17363A",
+  surface: "#ebf1ed",
+  leaf: "#b9cabe",
+  emerald: "#121212",
+  muted: "#50605a",
+  shadow: "#121212",
 } as const;
 
 const NOTCH_SPRING = { damping: 21, stiffness: 210, mass: 0.78 };
@@ -334,7 +334,7 @@ const NavTabItem = memo(function NavTabItem({ item, selected, onPress }: NavTabI
 const styles = StyleSheet.create({
   dock: {
     width: "100%",
-    backgroundColor: "#F6F8F4",
+    backgroundColor: "transparent",
     paddingTop: 2,
     paddingBottom: 10,
     alignItems: "center",

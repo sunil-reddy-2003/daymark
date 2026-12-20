@@ -11,6 +11,7 @@ import CommonTasksScreen from "./src/features/commonTasks/screens/CommonTasksScr
 import GoalsScreen, { GoalComposerRequest } from "./src/features/countdownGoals/screens/GoalsScreen";
 import DiaryScreen from "./src/features/diary/screens/DiaryScreen";
 import FloatingNavbar, { NavTab } from "./src/components/FloatingNavbar";
+import ScreenGradientBackground from "./src/components/ScreenGradientBackground";
 import ScreenHeader from "./src/components/ScreenHeader";
 import { syncHomeNotesWidget } from "./src/widgets/homeNotesWidgetBridge";
 import { useCommonTasks } from "./src/features/commonTasks/hooks/useCommonTasks";
@@ -192,8 +193,9 @@ export default function App() {
     closeGoalComposer();
   };
 
-  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#F6F8F4" }}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F6F8F4" }} edges={["top", "left", "right", "bottom"]}>
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#ebf1ed" }}>
+    <ScreenGradientBackground />
+    <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }} edges={["top", "left", "right", "bottom"]}>
       <View className="flex-1">
         <Animated.View
           key={tab}
@@ -221,15 +223,16 @@ export default function App() {
         </Animated.View>
         <FloatingNavbar activeTab={tab} onSelectTab={handleSelectTab} />
         {dailyComposer && tab === "tasks" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
-          <Pressable className="absolute inset-0 bg-black/45" onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
+          <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
-            <View className="flex-row items-center gap-2.5 bg-white px-5 pb-3 pt-3" pointerEvents="auto">
+            <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
               <TextInput
                 ref={dailyInputRef}
                 autoFocus
-                className="min-h-[48px] flex-1 rounded-2xl bg-canvas px-4 py-3 text-[14px] text-emerald"
+                className="min-h-[48px] flex-1 rounded-2xl px-4 py-3 text-[14px]"
+                style={{ backgroundColor: "#b9cabe", color: "#121212" }}
                 placeholder="Write a task..."
-                placeholderTextColor="#96A3A2"
+                placeholderTextColor="#50605a"
                 value={dailyDraft}
                 onChangeText={setDailyDraft}
                 maxLength={160}
@@ -238,21 +241,22 @@ export default function App() {
                 accessibilityLabel={dailyComposer.isEditing ? "Edit task" : "New task"}
               />
               <Pressable onPress={() => void saveDailyTask()} disabled={!dailyDraft.trim()} accessibilityRole="button" accessibilityLabel="Save task" className="px-2 py-3 active:opacity-70">
-                <Text className={`text-[13px] font-bold ${dailyDraft.trim() ? "text-emerald" : "text-muted opacity-50"}`}>Save</Text>
+                <Text className="text-[13px] font-bold" style={{ color: dailyDraft.trim() ? "#121212" : "#81938a" }}>Save</Text>
               </Pressable>
             </View>
           </KeyboardAvoidingView>
         </View> : null}
         {homeComposerOpen && tab === "home" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
-          <Pressable className="absolute inset-0 bg-black/45" onPress={closeComposer} accessibilityRole="button" accessibilityLabel="Dismiss note composer" />
+          <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeComposer} accessibilityRole="button" accessibilityLabel="Dismiss note composer" />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
-            <View className="flex-row items-center gap-2.5 bg-white px-5 pb-3 pt-3" pointerEvents="auto">
+            <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
               <TextInput
                 ref={inputRef}
                 autoFocus
-                className="min-h-[48px] flex-1 rounded-2xl bg-canvas px-4 py-3 text-[14px] text-emerald"
+                className="min-h-[48px] flex-1 rounded-2xl px-4 py-3 text-[14px]"
+                style={{ backgroundColor: "#b9cabe", color: "#121212" }}
                 placeholder="Write a note..."
-                placeholderTextColor="#96A3A2"
+                placeholderTextColor="#50605a"
                 value={noteDraft}
                 onChangeText={setNoteDraft}
                 maxLength={160}
@@ -261,21 +265,22 @@ export default function App() {
                 accessibilityLabel={editingTask ? "Edit note" : "New note"}
               />
               <Pressable onPress={() => void saveNote()} disabled={!noteDraft.trim()} accessibilityRole="button" accessibilityLabel="Save note" className="px-2 py-3 active:opacity-70">
-                <Text className={`text-[13px] font-bold ${noteDraft.trim() ? "text-emerald" : "text-muted opacity-50"}`}>Save</Text>
+                <Text className="text-[13px] font-bold" style={{ color: noteDraft.trim() ? "#121212" : "#81938a" }}>Save</Text>
               </Pressable>
             </View>
           </KeyboardAvoidingView>
         </View> : null}
         {goalComposer && tab === "goals" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
           <Pressable
-            className="absolute inset-0 bg-black/45"
+            className="absolute inset-0"
+            style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}
             onPress={closeGoalComposer}
             accessibilityRole="button"
             accessibilityLabel={goalComposer.mode === "goal" ? "Dismiss goal composer" : "Dismiss streak composer"}
           />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
-            <View className="rounded-t-[26px] bg-white px-5 pb-5 pt-5" pointerEvents="auto">
-              <Text className="text-[20px] font-extrabold tracking-tight text-emerald">
+            <View className="rounded-t-[26px] px-5 pb-5 pt-5" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
+              <Text className="text-[20px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
                 {goalComposer.mode === "goal"
                   ? "Create a goal"
                   : goalComposer.streakGoal
@@ -285,9 +290,10 @@ export default function App() {
               <TextInput
                 ref={goalInputRef}
                 autoFocus
-                className="mt-3.5 min-h-[48px] rounded-2xl bg-canvas px-4 py-3 text-[15px] text-emerald"
+                className="mt-3.5 min-h-[48px] rounded-2xl px-4 py-3 text-[15px]"
+                style={{ backgroundColor: "#b9cabe", color: "#121212" }}
                 placeholder={goalComposer.mode === "goal" ? "What do you want to achieve?" : "What habit do you want to build?"}
-                placeholderTextColor="#96A3A2"
+                placeholderTextColor="#50605a"
                 value={goalNameDraft}
                 onChangeText={setGoalNameDraft}
                 maxLength={15}
@@ -297,7 +303,7 @@ export default function App() {
                 }}
                 accessibilityLabel={goalComposer.mode === "goal" ? "Goal name" : "Streak name"}
               />
-              <Text className="mt-1.5 text-right text-[11px] font-semibold text-muted">
+              <Text className="mt-1.5 text-right text-[11px] font-semibold" style={{ color: "#50605a" }}>
                 {goalNameDraft.length}/15
               </Text>
 
@@ -306,32 +312,34 @@ export default function App() {
                   <View className="mt-2.5 flex-row items-center justify-between">
                     <View className="flex-row items-center gap-2.5">
                       <TextInput
-                        className="min-h-[44px] w-[96px] rounded-2xl bg-canvas px-4 py-2.5 text-center text-[14px] font-semibold text-emerald"
+                        className="min-h-[44px] w-[96px] rounded-2xl px-4 py-2.5 text-center text-[14px] font-semibold"
+                        style={{ backgroundColor: "#b9cabe", color: "#121212" }}
                         placeholder="duration"
-                        placeholderTextColor="#96A3A2"
+                        placeholderTextColor="#50605a"
                         value={goalDaysDraft}
                         onChangeText={(value) => setGoalDaysDraft(value.replace(/[^0-9]/g, ""))}
                         keyboardType="number-pad"
                         maxLength={5}
                         accessibilityLabel="Duration in days"
                       />
-                      <Text className="text-[14px] font-bold text-emerald">days</Text>
+                      <Text className="text-[14px] font-bold" style={{ color: "#121212" }}>days</Text>
                     </View>
                     <Pressable
                       onPress={() => void saveGoalComposer()}
                       disabled={!canSaveGoalComposer}
                       accessibilityRole="button"
                       accessibilityLabel="save goal"
-                      className={`min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80 ${canSaveGoalComposer ? "bg-emerald" : "bg-[#E2E7E3]"}`}
+                      className="min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80"
+                      style={{ backgroundColor: canSaveGoalComposer ? "#2d2e2b" : "#b9cabe" }}
                     >
-                      <Text className={`text-[13px] font-extrabold ${canSaveGoalComposer ? "text-leaf" : "text-muted"}`}>
+                      <Text className="text-[13px] font-extrabold" style={{ color: canSaveGoalComposer ? "#ebf1ed" : "#50605a" }}>
                         save goal
                       </Text>
                     </Pressable>
                   </View>
                   <View className="mt-3.5 flex-row items-center gap-1.5">
-                    <Info size={14} color="#75858A" strokeWidth={2} />
-                    <Text className="text-[12px] font-medium text-muted">
+                    <Info size={14} color="#50605a" strokeWidth={2} />
+                    <Text className="text-[12px] font-medium" style={{ color: "#50605a" }}>
                       decrements once per day automatically
                     </Text>
                   </View>
@@ -343,9 +351,10 @@ export default function App() {
                     disabled={!canSaveGoalComposer}
                     accessibilityRole="button"
                     accessibilityLabel="save streak"
-                    className={`min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80 ${canSaveGoalComposer ? "bg-emerald" : "bg-[#E2E7E3]"}`}
+                    className="min-h-[44px] items-center justify-center rounded-2xl px-5 py-2.5 active:opacity-80"
+                    style={{ backgroundColor: canSaveGoalComposer ? "#2d2e2b" : "#b9cabe" }}
                   >
-                    <Text className={`text-[13px] font-extrabold ${canSaveGoalComposer ? "text-leaf" : "text-muted"}`}>
+                    <Text className="text-[13px] font-extrabold" style={{ color: canSaveGoalComposer ? "#ebf1ed" : "#50605a" }}>
                       save streak
                     </Text>
                   </Pressable>
@@ -360,12 +369,21 @@ export default function App() {
 }
 
 function UserScreen() {
-  return <View className="flex-1 bg-canvas">
+  return <View className="flex-1">
     <ScreenHeader title="Your space" subtitle="Profile and preferences." />
     <View className="flex-1 items-center justify-center px-8 pb-16">
-      <View className="mb-5 h-16 w-16 items-center justify-center rounded-[22px] bg-leaf"><CircleUserRound size={27} color="#203D43" /></View>
-      <Text className="text-[26px] font-extrabold tracking-tight text-emerald">Your space</Text>
-      <Text className="mt-2 text-center text-sm leading-5 text-muted">Profile and preferences will live here.</Text>
+      <View
+        className="mb-5 h-16 w-16 items-center justify-center rounded-[22px]"
+        style={{
+          backgroundColor: "rgba(235, 241, 237, 0.48)",
+          borderWidth: 1,
+          borderColor: "rgba(235, 241, 237, 0.85)",
+        }}
+      >
+        <CircleUserRound size={27} color="#2d2e2b" />
+      </View>
+      <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>Your space</Text>
+      <Text className="mt-2 text-center text-sm leading-5" style={{ color: "#2d2e2b" }}>Profile and preferences will live here.</Text>
     </View>
   </View>;
 }

@@ -49,13 +49,17 @@ Home is the raised center action in the shared bottom bar. The bar is part of th
 
 ### Color
 
-- **Bright Leaf `#CDFF9B`:** primary highlight, selected Home action, and positive emphasis.
-- **Emerald Green `#203D43`:** primary text, actions, and icon emphasis.
-- **Canvas `#F6F8F4`:** soft screen background.
-- **White `#FFFFFF`:** navigation and elevated surfaces.
-- **Muted gray-green:** secondary copy, inactive icons, and disabled actions.
+Strict 6-color botanical-sage palette used across every screen, card, modal, composer, and navigation control:
 
-Color tokens are configured through NativeWind/Tailwind. Bright Leaf and Emerald Green are the brand pair; neutral surfaces preserve contrast and avoid filling every region with accent color.
+- **`#ebf1ed`:** lightest mist (top gradient stop, glossy card base, inverse text on dark controls).
+- **`#b9cabe`:** soft sage (mid gradient stop, active navbar circle, subtle input fills, secondary pills).
+- **`#81938a`:** sage slate (bottom gradient stop, disabled labels, subtle tracks/dividers).
+- **`#50605a`:** deep moss slate (secondary text, inactive icons, delete/edit icons).
+- **`#2d2e2b`:** charcoal moss (primary buttons, FABs, dark progress cards, active borders).
+- **`#121212`:** obsidian (highest-contrast titles, active navbar text/icon, task text).
+- **Streak dots only:** red (`#D94B43` unchecked) and green (`#2E9E5B` checked in) are strictly reserved for the indicator dots inside `StreakCard`.
+
+Every screen sits over a full-screen top-to-bottom SVG linear gradient (`src/components/ScreenGradientBackground.tsx`: `#ebf1ed` → `#b9cabe` → `#81938a`). Cards use a clean transparent frosted glass treatment (`rgba(235, 241, 237, 0.48)`, crisp `rgba(235, 241, 237, 0.85)` border, **no Android `elevation`** so translucent surfaces never render double-frame shadow halos).
 
 ### Type and hierarchy
 

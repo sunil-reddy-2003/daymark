@@ -5,11 +5,13 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        leaf: "#CDFF9B",
-        emerald: "#203D43",
-        canvas: "#F6F8F4",
-        muted: "#75858A",
-        line: "#E4EAE5",
+        leaf: "#b9cabe",
+        emerald: "#2d2e2b",
+        canvas: "#ebf1ed",
+        muted: "#50605a",
+        line: "#b9cabe",
+        ink: "#121212",
+        slate: "#81938a",
       },
       borderRadius: { card: "22px" },
     },

@@ -265,14 +265,18 @@ export default function GoalsScreen({
   const canConfirmDelete = Boolean(deleteTarget && deleteConfirmText === deleteTarget.name);
 
   return (
-    <View className="flex-1 bg-canvas" pointerEvents={composerVisible ? "none" : "auto"}>
+    <View className="flex-1" pointerEvents={composerVisible ? "none" : "auto"}>
       <ScreenHeader title="Keep becoming" subtitle="Time moves at your pace." />
 
       <View className="px-5 pb-3">
         <View
           onLayout={handleSegmentLayout}
-          className="relative flex-row rounded-2xl border border-line bg-white"
-          style={{ padding: SEGMENT_PADDING }}
+          className="relative flex-row rounded-2xl border"
+          style={{
+            padding: SEGMENT_PADDING,
+            backgroundColor: "rgba(235, 241, 237, 0.72)",
+            borderColor: "rgba(235, 241, 237, 0.95)",
+          }}
         >
           {pillWidth > 0 ? (
             <Animated.View
@@ -284,7 +288,7 @@ export default function GoalsScreen({
                   bottom: SEGMENT_PADDING,
                   left: SEGMENT_PADDING,
                   borderRadius: 12,
-                  backgroundColor: "#203D43",
+                  backgroundColor: "#2d2e2b",
                 },
                 segmentPillStyle,
               ]}
@@ -296,8 +300,8 @@ export default function GoalsScreen({
             accessibilityState={{ selected: mode === "goal" }}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
           >
-            <Target size={15} color={mode === "goal" ? "#CDFF9B" : "#75858A"} />
-            <Text className={`text-[12px] font-bold ${mode === "goal" ? "text-leaf" : "text-muted"}`}>
+            <Target size={15} color={mode === "goal" ? "#ebf1ed" : "#50605a"} />
+            <Text className="text-[12px] font-bold" style={{ color: mode === "goal" ? "#ebf1ed" : "#50605a" }}>
               Goal
             </Text>
           </Pressable>
@@ -307,8 +311,8 @@ export default function GoalsScreen({
             accessibilityState={{ selected: mode === "streaks" }}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
           >
-            <Flame size={15} color={mode === "streaks" ? "#CDFF9B" : "#75858A"} />
-            <Text className={`text-[12px] font-bold ${mode === "streaks" ? "text-leaf" : "text-muted"}`}>
+            <Flame size={15} color={mode === "streaks" ? "#ebf1ed" : "#50605a"} />
+            <Text className="text-[12px] font-bold" style={{ color: mode === "streaks" ? "#ebf1ed" : "#50605a" }}>
               Streaks
             </Text>
           </Pressable>
@@ -431,9 +435,19 @@ export default function GoalsScreen({
           onPress={() => onOpenComposer({ mode, streakGoal: null })}
           accessibilityRole="button"
           accessibilityLabel={mode === "goal" ? "Create a goal" : "Create a streak"}
-          className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl bg-emerald shadow-lg active:scale-95"
+          className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
+          style={{
+            backgroundColor: "#2d2e2b",
+            borderWidth: 1,
+            borderColor: "rgba(235, 241, 237, 0.35)",
+            shadowColor: "#121212",
+            shadowOpacity: 0.25,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 5 },
+            elevation: 6,
+          }}
         >
-          <Plus size={24} color="#CDFF9B" strokeWidth={2.5} />
+          <Plus size={24} color="#ebf1ed" strokeWidth={2.5} />
         </Pressable>
       ) : null}
 
@@ -445,35 +459,39 @@ export default function GoalsScreen({
         onRequestClose={closeDeleteModal}
       >
         <KeyboardAvoidingView
-          className="flex-1 items-center justify-center bg-black/45 px-5"
+          className="flex-1 items-center justify-center px-5"
+          style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View
-            className="w-full rounded-[26px] border border-line bg-white p-6"
+            className="w-full rounded-[26px] border p-6"
             style={{
+              backgroundColor: "#ebf1ed",
+              borderColor: "rgba(235, 241, 237, 0.96)",
               elevation: 16,
-              shadowColor: "#17363A",
-              shadowOpacity: 0.16,
+              shadowColor: "#121212",
+              shadowOpacity: 0.25,
               shadowRadius: 20,
               shadowOffset: { width: 0, height: 10 },
             }}
           >
             <View className="flex-row items-center justify-between gap-3">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-[20px] font-extrabold tracking-tight text-emerald">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[20px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
                 Delete {deleteTarget?.name}
               </Text>
               <Pressable
                 onPress={closeDeleteModal}
                 accessibilityRole="button"
                 accessibilityLabel="Close delete confirmation"
-                className="h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas active:opacity-70"
+                className="h-9 w-9 shrink-0 items-center justify-center rounded-xl active:opacity-70"
+                style={{ backgroundColor: "#b9cabe" }}
               >
-                <X size={18} color="#203D43" strokeWidth={2.2} />
+                <X size={18} color="#2d2e2b" strokeWidth={2.2} />
               </Pressable>
             </View>
 
-            <Text className="mt-4 text-[13.5px] leading-5 text-muted">
-              To confirm, type <Text className="font-extrabold text-emerald">“{deleteTarget?.name}”</Text> in the box below
+            <Text className="mt-4 text-[13.5px] leading-5" style={{ color: "#50605a" }}>
+              To confirm, type <Text className="font-extrabold" style={{ color: "#121212" }}>“{deleteTarget?.name}”</Text> in the box below
             </Text>
 
             <TextInput
@@ -481,11 +499,12 @@ export default function GoalsScreen({
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}
               placeholder={deleteTarget?.name ?? ""}
-              placeholderTextColor="#A3B0AF"
+              placeholderTextColor="#81938a"
               autoCapitalize="none"
               autoCorrect={false}
               maxLength={15}
-              className="mt-3.5 rounded-2xl border border-line bg-[#FAFBF9] px-4 py-3.5 text-[15px] font-semibold text-emerald"
+              className="mt-3.5 rounded-2xl border px-4 py-3.5 text-[15px] font-semibold"
+              style={{ borderColor: "#b9cabe", backgroundColor: "#ebf1ed", color: "#121212" }}
               accessibilityLabel="Type name to confirm delete"
             />
 
@@ -496,22 +515,22 @@ export default function GoalsScreen({
               accessibilityLabel={deleteTarget?.kind === "goal" ? "delete this goal" : "delete this streak"}
               className="mt-4 w-full items-center justify-center rounded-2xl py-3.5 active:opacity-85"
               style={{
-                backgroundColor: canConfirmDelete ? "#C94B43" : "#F5DDD9",
+                backgroundColor: canConfirmDelete ? "#121212" : "#b9cabe",
                 borderWidth: 1,
-                borderColor: canConfirmDelete ? "#B43C35" : "#ECC6C0",
+                borderColor: canConfirmDelete ? "#121212" : "#81938a",
               }}
             >
               <Text
                 className="text-[14px] font-extrabold"
-                style={{ color: canConfirmDelete ? "#FFFFFF" : "#BA7A72" }}
+                style={{ color: canConfirmDelete ? "#ebf1ed" : "#50605a" }}
               >
                 {deleteTarget?.kind === "goal" ? "delete this goal" : "delete this streak"}
               </Text>
             </Pressable>
 
             <View className="mt-3.5 flex-row items-center gap-1.5">
-              <Info size={14} color="#75858A" strokeWidth={2} />
-              <Text className="text-[12px] font-medium text-muted">
+              <Info size={14} color="#50605a" strokeWidth={2} />
+              <Text className="text-[12px] font-medium" style={{ color: "#50605a" }}>
                 This action cannot be undone.
               </Text>
             </View>
@@ -534,15 +553,19 @@ function StatusPillBar({
   showCheck?: boolean;
 }) {
   const isGood = tone === "good";
-  const bg = isGood ? "#EBF7E3" : "#FCECE9";
-  const border = isGood ? "#CBE5BB" : "#F0CDC7";
-  const ink = isGood ? "#1E4B30" : "#8F3D34";
-  const divider = isGood ? "#B7D8A3" : "#E5B9B1";
+  const bg = isGood ? "rgba(235, 241, 237, 0.48)" : "rgba(45, 46, 43, 0.88)";
+  const border = isGood ? "rgba(235, 241, 237, 0.85)" : "rgba(235, 241, 237, 0.22)";
+  const ink = isGood ? "#121212" : "#ebf1ed";
+  const divider = "#81938a";
 
   return (
     <View
       className="w-full flex-row items-center rounded-full px-4 py-3"
-      style={{ backgroundColor: bg, borderWidth: 1, borderColor: border }}
+      style={{
+        backgroundColor: bg,
+        borderWidth: 1,
+        borderColor: border,
+      }}
     >
       <Icon size={17} color={ink} strokeWidth={2.2} />
       <View className="mx-3 h-[18px] w-[1px]" style={{ backgroundColor: divider }} />
@@ -573,29 +596,26 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
   const isPaused = goal.status === "paused";
   const isCompleted = goal.status === "completed";
 
-  const primaryInk = "#203D43";
-  const secondaryInk = "#75858A";
-  const iconAccent = isPaused ? "#9A6B32" : isCompleted ? "#2D7A4D" : "#203D43";
-  const iconBg = isPaused ? "#F8F1E4" : isCompleted ? "#EAF7E3" : "#EFF7E8";
-  const statusColor = isPaused ? "#9A6B32" : isCompleted ? "#2D7A4D" : "#5F7478";
-  const trackBg = isPaused ? "#F3ECE0" : "#EDF2EE";
-  const fillBg = isPaused ? "#B08448" : isCompleted ? "#2E9E5B" : "#203D43";
+  const primaryInk = "#121212";
+  const secondaryInk = "#50605a";
+  const iconAccent = isPaused ? "#50605a" : "#2d2e2b";
+  const iconBg = isPaused ? "rgba(129, 147, 138, 0.28)" : "rgba(185, 202, 190, 0.65)";
+  const statusColor = isPaused ? "#50605a" : isCompleted ? "#121212" : "#50605a";
+  const trackBg = "rgba(129, 147, 138, 0.35)";
+  const fillBg = isPaused ? "#81938a" : "#2d2e2b";
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
       <View
-        className="rounded-[24px] border border-line bg-white px-5 py-5"
+        className="rounded-[24px] border px-5 py-5"
         style={{
-          elevation: 2,
-          shadowColor: "#17363A",
-          shadowOpacity: 0.05,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 3 },
+          backgroundColor: "rgba(235, 241, 237, 0.48)",
+          borderColor: "rgba(235, 241, 237, 0.85)",
         }}
       >
         <View className="flex-row items-center justify-between">
           <View className="min-w-0 flex-1 flex-row items-center gap-3 pr-3">
-            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: iconBg }}>
+            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: iconBg, borderWidth: 1, borderColor: "rgba(235, 241, 237, 0.7)" }}>
               <Target size={24} color={iconAccent} strokeWidth={2.2} />
             </View>
             <View className="min-w-0 flex-1">
@@ -618,11 +638,11 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
               className="active:opacity-70 disabled:opacity-40"
             >
               {isPaused ? (
-                <Play size={20} color={primaryInk} strokeWidth={2.2} />
+                <Play size={20} color="#2d2e2b" strokeWidth={2.2} />
               ) : isCompleted ? (
-                <Check size={20} color="#2D7A4D" strokeWidth={2.4} />
+                <Check size={20} color="#2d2e2b" strokeWidth={2.4} />
               ) : (
-                <Pause size={20} color={primaryInk} strokeWidth={2.2} />
+                <Pause size={20} color="#2d2e2b" strokeWidth={2.2} />
               )}
               <Text
                 className="mt-1 text-[11px] font-semibold"
@@ -639,10 +659,10 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
               style={{ minWidth: 56, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}
               className="active:opacity-70"
             >
-              <Trash2 size={20} color="#B25E53" strokeWidth={2.1} />
+              <Trash2 size={20} color="#50605a" strokeWidth={2.1} />
               <Text
-                className="mt-1 text-[11px] font-semibold text-[#B25E53]"
-                style={{ textAlign: "center", width: "100%" }}
+                className="mt-1 text-[11px] font-semibold"
+                style={{ color: "#50605a", textAlign: "center", width: "100%" }}
               >
                 delete
               </Text>
@@ -703,42 +723,37 @@ function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: Streak
   const checked = goal.checkedInToday;
   const displayCount = String(goal.streak).padStart(2, "0");
 
-  const primaryInk = "#203D43";
+  const primaryInk = "#121212";
+  // Red and green strictly reserved for the status dots in StreakCard.
   const statusDot = checked ? "#2E9E5B" : "#D94B43";
   const statusText = checked ? "Checked In" : "Check In";
-  const statusTextColor = checked ? "#2A7A49" : "#A6443B";
-  const flameColor = checked ? "#2E9E5B" : "#C95A4E";
-  const flameBg = checked ? "#EAF7E3" : "#FCECE9";
-  const pillBg = checked ? "#EBF7E3" : "#FCECE9";
-  const pillInk = checked ? "#1E4B30" : "#8F3D34";
-  const counterBg = checked ? "#F3FBF0" : "#FEF7F6";
-  const counterBorder = checked ? "#CBE5BB" : "#F0CDC7";
-  const counterInk = checked ? "#1E4B30" : "#8F3D34";
+  const flameBg = checked ? "rgba(185, 202, 190, 0.72)" : "rgba(129, 147, 138, 0.28)";
+  const pillBg = checked ? "#2d2e2b" : "#b9cabe";
+  const pillInk = checked ? "#ebf1ed" : "#121212";
+  const counterBg = checked ? "rgba(185, 202, 190, 0.45)" : "rgba(235, 241, 237, 0.65)";
+  const counterBorder = checked ? "#50605a" : "#81938a";
 
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
       <View
-        className="rounded-[24px] border border-line bg-white px-5 py-5"
+        className="rounded-[24px] border px-5 py-5"
         style={{
-          elevation: 2,
-          shadowColor: "#17363A",
-          shadowOpacity: 0.05,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 3 },
+          backgroundColor: "rgba(235, 241, 237, 0.48)",
+          borderColor: "rgba(235, 241, 237, 0.85)",
         }}
       >
         <View className="flex-row items-center">
           <View className="min-w-0 flex-1 pr-3">
             <View className="flex-row items-center gap-3">
-              <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: flameBg }}>
-                <Flame size={23} color={flameColor} strokeWidth={2.2} />
+              <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: flameBg, borderWidth: 1, borderColor: "rgba(235, 241, 237, 0.7)" }}>
+                <Flame size={23} color="#2d2e2b" strokeWidth={2.2} />
               </View>
               <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                   {goal.name}
                 </Text>
                 <View className="mt-0.5 flex-row items-center gap-1.5">
-                  <Text className="text-[12px] font-bold" style={{ color: statusTextColor }}>
+                  <Text className="text-[12px] font-bold" style={{ color: "#50605a" }}>
                     {statusText}
                   </Text>
                   <View className="h-2 w-2 rounded-full" style={{ backgroundColor: statusDot }} />
@@ -769,10 +784,10 @@ function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: Streak
             className="mr-3 w-[80px] items-center justify-center rounded-[20px] py-3"
             style={{ backgroundColor: counterBg, borderWidth: 1.5, borderColor: counterBorder }}
           >
-            <Text className="text-[26px] font-extrabold leading-8" style={{ color: counterInk }}>
+            <Text className="text-[26px] font-extrabold leading-8" style={{ color: "#121212" }}>
               {displayCount}
             </Text>
-            <Text className="text-[13px] font-bold leading-4" style={{ color: counterInk }}>
+            <Text className="text-[13px] font-bold leading-4" style={{ color: "#50605a" }}>
               {goal.streak === 1 ? "Day" : "Days"}
             </Text>
           </View>
@@ -782,18 +797,18 @@ function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: Streak
               onPress={onEdit}
               accessibilityRole="button"
               accessibilityLabel={`Edit ${goal.name}`}
-              className="h-9 w-9 items-center justify-center rounded-xl active:bg-canvas"
+              className="h-9 w-9 items-center justify-center rounded-xl active:opacity-70"
             >
-              <SquarePen size={20} color="#5B6E73" strokeWidth={2.1} />
+              <SquarePen size={20} color="#50605a" strokeWidth={2.1} />
             </Pressable>
 
             <Pressable
               onPress={onDelete}
               accessibilityRole="button"
               accessibilityLabel={`Delete ${goal.name}`}
-              className="h-9 w-9 items-center justify-center rounded-xl active:bg-[#FBEFED]"
+              className="h-9 w-9 items-center justify-center rounded-xl active:opacity-70"
             >
-              <Trash2 size={20} color="#B25E53" strokeWidth={2.1} />
+              <Trash2 size={20} color="#50605a" strokeWidth={2.1} />
             </Pressable>
           </View>
         </View>
