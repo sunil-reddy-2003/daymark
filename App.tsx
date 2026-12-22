@@ -4,15 +4,16 @@ import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, Tex
 import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { CircleUserRound, Info } from "lucide-react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { Info } from "lucide-react-native";
 import DailyTasksScreen from "./src/features/dailyTasks/screens/DailyTasksScreen";
 import CommonTasksScreen from "./src/features/commonTasks/screens/CommonTasksScreen";
 import GoalsScreen, { GoalComposerRequest } from "./src/features/countdownGoals/screens/GoalsScreen";
 import DiaryScreen from "./src/features/diary/screens/DiaryScreen";
+import UserScreen from "./src/features/user/screens/UserScreen";
+import { AuthProvider, useAuth } from "./src/features/user/context/AuthContext";
 import FloatingNavbar, { NavTab } from "./src/components/FloatingNavbar";
 import ScreenGradientBackground from "./src/components/ScreenGradientBackground";
-import ScreenHeader from "./src/components/ScreenHeader";
 import { syncHomeNotesWidget } from "./src/widgets/homeNotesWidgetBridge";
 import { useCommonTasks } from "./src/features/commonTasks/hooks/useCommonTasks";
 import { CommonTask } from "./src/features/commonTasks/types/commonTask";
@@ -21,7 +22,27 @@ import { useStreaks } from "./src/features/countdownGoals/hooks/useStreaks";
 import { StreakGoal } from "./src/features/countdownGoals/types/goal";
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const { accountVersion } = useAuth();
   const [tab, setTab] = useState<NavTab>("home");
+  const [mountedTabs, setMountedTabs] = useState<Set<NavTab>>(() => new Set(["home"]));
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [homeComposerOpen, setHomeComposerOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [editingTask, setEditingTask] = useState<CommonTask | null>(null);
@@ -123,6 +144,12 @@ export default function App() {
     closeComposer();
     closeDailyComposer();
     closeGoalComposer();
+    setMountedTabs((prev) => {
+      if (prev.has(nextTab)) return prev;
+      const next = new Set(prev);
+      next.add(nextTab);
+      return next;
+    });
     setTab(nextTab);
   }, [closeComposer, closeDailyComposer, closeGoalComposer]);
   const openNewNote = useCallback(() => {
@@ -137,6 +164,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    void refresh();
+    void refreshGoals();
+    void refreshStreaks();
+  }, [accountVersion, refresh, refreshGoals, refreshStreaks]);
+
+  useEffect(() => {
     if (!loading) {
       syncHomeNotesWidget(tasks);
     }
@@ -146,11 +179,11 @@ export default function App() {
     const handleWidgetUrl = (url: string | null | undefined) => {
       if (!url) return;
       if (url.startsWith("daymark://goals")) {
-        setTab("goals");
+        handleSelectTab("goals");
         return;
       }
       if (!url.startsWith("daymark://home")) return;
-      setTab("home");
+      handleSelectTab("home");
       if (url.includes("compose=1")) {
         openNewNote();
       }
@@ -158,7 +191,7 @@ export default function App() {
     void Linking.getInitialURL().then(handleWidgetUrl);
     const subscription = Linking.addEventListener("url", ({ url }) => handleWidgetUrl(url));
     return () => subscription.remove();
-  }, [openNewNote]);
+  }, [handleSelectTab, openNewNote]);
   const saveNote = async () => {
     const title = noteDraft.trim();
     if (!title) return;
@@ -193,35 +226,70 @@ export default function App() {
     closeGoalComposer();
   };
 
+  const hideNavbar = Boolean(
+    keyboardVisible ||
+      (dailyComposer && tab === "tasks") ||
+      (homeComposerOpen && tab === "home") ||
+      (goalComposer && tab === "goals"),
+  );
+
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#ebf1ed" }}>
     <ScreenGradientBackground />
     <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }} edges={["top", "left", "right", "bottom"]}>
       <View className="flex-1">
-        <Animated.View
-          key={tab}
-          entering={FadeIn.duration(220)}
-          exiting={FadeOut.duration(110)}
-          style={{ flex: 1 }}
+        <View className="relative flex-1">
+          {mountedTabs.has("tasks") ? (
+            <TabLayer active={tab === "tasks"}>
+              <DailyTasksScreen key={`tasks-${accountVersion}`} composerVisible={dailyComposer !== null} onOpenComposer={openDailyComposer} />
+            </TabLayer>
+          ) : null}
+          {mountedTabs.has("goals") ? (
+            <TabLayer active={tab === "goals"}>
+              <GoalsScreen
+                goals={goals}
+                goalsLoading={goalsLoading}
+                goalsError={goalsError}
+                refreshGoals={refreshGoals}
+                pauseGoal={pauseGoal}
+                resumeGoal={resumeGoal}
+                removeGoal={removeGoal}
+                streaks={streaks}
+                streaksLoading={streaksLoading}
+                streaksError={streaksError}
+                refreshStreaks={refreshStreaks}
+                checkInStreak={checkInStreak}
+                removeStreak={removeStreak}
+                composerVisible={goalComposer !== null}
+                onOpenComposer={openGoalComposer}
+              />
+            </TabLayer>
+          ) : null}
+          {mountedTabs.has("home") ? (
+            <TabLayer active={tab === "home"}>
+              <CommonTasksScreen tasks={tasks} loading={loading} error={error} refresh={refresh} toggleTask={toggleTask} deleteTask={deleteTask} reorderTasks={reorderTasks} composerVisible={homeComposerOpen} onAddNote={openNewNote} onEditNote={editNote} />
+            </TabLayer>
+          ) : null}
+          {mountedTabs.has("diary") ? (
+            <TabLayer active={tab === "diary"}>
+              <DiaryScreen />
+            </TabLayer>
+          ) : null}
+          {mountedTabs.has("user") ? (
+            <TabLayer active={tab === "user"}>
+              <UserScreen
+                active={tab === "user"}
+                statsRefreshKey={accountVersion + tasks.length + goals.length + streaks.length}
+                onAuthNavigateHome={() => handleSelectTab("home")}
+              />
+            </TabLayer>
+          ) : null}
+        </View>
+        <View
+          pointerEvents={hideNavbar ? "none" : "auto"}
+          style={{ opacity: hideNavbar ? 0 : 1 }}
         >
-          {tab === "tasks" ? <DailyTasksScreen composerVisible={dailyComposer !== null} onOpenComposer={openDailyComposer} /> : tab === "goals" ? <GoalsScreen
-            goals={goals}
-            goalsLoading={goalsLoading}
-            goalsError={goalsError}
-            refreshGoals={refreshGoals}
-            pauseGoal={pauseGoal}
-            resumeGoal={resumeGoal}
-            removeGoal={removeGoal}
-            streaks={streaks}
-            streaksLoading={streaksLoading}
-            streaksError={streaksError}
-            refreshStreaks={refreshStreaks}
-            checkInStreak={checkInStreak}
-            removeStreak={removeStreak}
-            composerVisible={goalComposer !== null}
-            onOpenComposer={openGoalComposer}
-          /> : tab === "home" ? <CommonTasksScreen tasks={tasks} loading={loading} error={error} refresh={refresh} toggleTask={toggleTask} deleteTask={deleteTask} reorderTasks={reorderTasks} composerVisible={homeComposerOpen} onAddNote={openNewNote} onEditNote={editNote} /> : tab === "diary" ? <DiaryScreen /> : <UserScreen />}
-        </Animated.View>
-        <FloatingNavbar activeTab={tab} onSelectTab={handleSelectTab} />
+          <FloatingNavbar activeTab={tab} onSelectTab={handleSelectTab} />
+        </View>
         {dailyComposer && tab === "tasks" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
           <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
@@ -368,22 +436,37 @@ export default function App() {
   </GestureHandlerRootView>;
 }
 
-function UserScreen() {
-  return <View className="flex-1">
-    <ScreenHeader title="Your space" subtitle="Profile and preferences." />
-    <View className="flex-1 items-center justify-center px-8 pb-16">
-      <View
-        className="mb-5 h-16 w-16 items-center justify-center rounded-[22px]"
-        style={{
-          backgroundColor: "rgba(235, 241, 237, 0.48)",
-          borderWidth: 1,
-          borderColor: "rgba(235, 241, 237, 0.85)",
-        }}
-      >
-        <CircleUserRound size={27} color="#2d2e2b" />
-      </View>
-      <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>Your space</Text>
-      <Text className="mt-2 text-center text-sm leading-5" style={{ color: "#2d2e2b" }}>Profile and preferences will live here.</Text>
-    </View>
-  </View>;
+function TabLayer({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const progress = useSharedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withTiming(active ? 1 : 0, {
+      duration: active ? 220 : 160,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [active, progress]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 8 }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents={active ? "auto" : "none"}
+      style={[
+        {
+          position: "absolute",
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          zIndex: active ? 1 : 0,
+        },
+        animatedStyle,
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
 }

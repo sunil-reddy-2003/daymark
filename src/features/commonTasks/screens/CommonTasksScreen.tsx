@@ -1,8 +1,8 @@
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import DraggableFlatList, { RenderItemParams } from "react-native-draggable-flatlist";
-import Animated, { Easing, FadeInDown } from "react-native-reanimated";
-import { CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Plus } from "lucide-react-native";
+import { CheckCircle2, ClipboardList, Plus } from "lucide-react-native";
+import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import ScreenHeader from "../../../components/ScreenHeader";
 import TaskItem from "../../dailyTasks/components/TaskItem";
 import { Task } from "../../dailyTasks/types/task";
@@ -95,33 +95,25 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
   ), [activeTasks.length]);
 
   const completedFooter = useMemo(() => completedTasks.length ? (
-    <View className="mt-3 rounded-[22px] border" style={GLASS_CARD}>
-      <Pressable
+    <View className="mt-3 overflow-hidden rounded-[22px] border" style={GLASS_CARD}>
+      <CompletedHeaderBar
+        count={completedTasks.length}
+        expanded={completedExpanded}
         onPress={toggleCompleted}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: completedExpanded }}
-        className="flex-row items-center justify-between px-4 py-4"
-      >
-        <Text className="text-[15px] font-extrabold" style={{ color: "#121212" }}>Completed ({completedTasks.length})</Text>
-        {completedExpanded ? <ChevronUp size={20} color="#50605a" strokeWidth={2.2} /> : <ChevronDown size={20} color="#50605a" strokeWidth={2.2} />}
-      </Pressable>
+      />
       {completedExpanded ? (
         <View className="px-4 pb-2">
-          {completedTasks.map((item, index) => (
-            <Animated.View
+          {completedTasks.map((item) => (
+            <CommonNoteRow
               key={item.id}
-              entering={FadeInDown.delay(Math.min(index, 12) * 55).duration(240).easing(Easing.out(Easing.quad))}
-            >
-              <CommonNoteRow
-                task={item}
-                date={taskDate}
-                onToggleTask={toggleTask}
-                onEditTask={onEditNote}
-                onDeleteTask={removeNote}
-                drag={NOOP}
-                isActive={false}
-              />
-            </Animated.View>
+              task={item}
+              date={taskDate}
+              onToggleTask={toggleTask}
+              onEditTask={onEditNote}
+              onDeleteTask={removeNote}
+              drag={NOOP}
+              isActive={false}
+            />
           ))}
         </View>
       ) : null}

@@ -65,8 +65,8 @@ const COLORS = {
   shadow: "#121212",
 } as const;
 
-const NOTCH_SPRING = { damping: 21, stiffness: 210, mass: 0.78 };
-const ITEM_SPRING = { damping: 20, stiffness: 220, mass: 0.72 };
+const NOTCH_SPRING = { damping: 24, stiffness: 190, mass: 0.85 };
+const ITEM_SPRING = { damping: 23, stiffness: 200, mass: 0.8 };
 
 interface NavbarLayoutMetrics {
   activeX: number;

@@ -1,6 +1,7 @@
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { TextLayoutEvent } from "react-native";
+import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Check, Trash2 } from "lucide-react-native";
 import { Task } from "../types/task";
 
@@ -23,8 +24,79 @@ interface TaskItemProps {
   showCompletedDate?: boolean;
 }
 
+const STRIKE_DRAW_DURATION_MS = 340;
+const COMPLETE_STRIKE_DELAY_MS = 500;
+
+function AnimatedStrikeBar({ line, progress }: { line: StrikeLine; progress: SharedValue<number> }) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: line.width * progress.value,
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          left: line.x,
+          top: line.y + line.height * 0.52,
+          height: 2,
+          borderRadius: 1,
+          backgroundColor: "#50605a",
+        },
+        animatedStyle,
+      ]}
+    />
+  );
+}
+
 function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false }: TaskItemProps) {
   const [titleLines, setTitleLines] = useState<StrikeLine[]>([]);
+  const [pendingComplete, setPendingComplete] = useState(false);
+  const strikeProgress = useSharedValue(task.completed ? 1 : 0);
+  const completeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (task.completed) {
+      strikeProgress.value = 1;
+    } else if (!pendingComplete) {
+      strikeProgress.value = 0;
+    }
+  }, [pendingComplete, strikeProgress, task.completed]);
+
+  useEffect(() => {
+    return () => {
+      if (completeTimer.current) clearTimeout(completeTimer.current);
+    };
+  }, []);
+
+  const handleTogglePress = useCallback(() => {
+    if (task.completed) {
+      onToggle(task.id);
+      return;
+    }
+    if (pendingComplete) {
+      if (completeTimer.current) {
+        clearTimeout(completeTimer.current);
+        completeTimer.current = null;
+      }
+      setPendingComplete(false);
+      strikeProgress.value = 0;
+      return;
+    }
+    setPendingComplete(true);
+    strikeProgress.value = 0;
+    strikeProgress.value = withTiming(1, {
+      duration: STRIKE_DRAW_DURATION_MS,
+      easing: Easing.out(Easing.cubic),
+    });
+    completeTimer.current = setTimeout(() => {
+      completeTimer.current = null;
+      setPendingComplete(false);
+      onToggle(task.id);
+    }, COMPLETE_STRIKE_DELAY_MS);
+  }, [onToggle, pendingComplete, strikeProgress, task.completed, task.id]);
+
   const completedAtDate = task.completedAt ? new Date(task.completedAt) : null;
   const completedTimestamp = completedAtDate
     ? `${completedAtDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${completedAtDate.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })}`
@@ -32,34 +104,25 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
   const handleTitleLayout = useCallback((event: TextLayoutEvent) => {
     setTitleLines(event.nativeEvent.lines);
   }, []);
-  const showCustomStrike = task.completed && titleLines.length > 0;
+
+  const visuallyCompleted = task.completed || pendingComplete;
+  const showCustomStrike = visuallyCompleted && titleLines.length > 0;
+
   return <Pressable onLongPress={drag} delayLongPress={220} accessible={false} className={`min-h-[62px] flex-row items-center ${showDivider ? "border-b border-[#b9cabe]" : ""} py-2.5`} style={isActive ? { backgroundColor: "rgba(185, 202, 190, 0.35)" } : undefined}>
-    <Pressable onPress={() => onToggle(task.id)} onLongPress={drag} delayLongPress={220} accessibilityRole="checkbox" accessibilityState={{ checked: task.completed }} accessibilityLabel={`${task.completed ? "Mark incomplete" : "Complete"} ${task.title}`} hitSlop={8} className="mr-3 h-[23px] w-[23px] items-center justify-center rounded-full border-2" style={task.completed ? { borderColor: "#2d2e2b", backgroundColor: "#2d2e2b" } : { borderColor: "#81938a", backgroundColor: "transparent" }}>
-      {task.completed ? <Check size={13} color="#ebf1ed" strokeWidth={3} /> : null}
+    <Pressable onPress={handleTogglePress} onLongPress={drag} delayLongPress={220} accessibilityRole="checkbox" accessibilityState={{ checked: visuallyCompleted }} accessibilityLabel={`${visuallyCompleted ? "Mark incomplete" : "Complete"} ${task.title}`} hitSlop={8} className="mr-3 h-[23px] w-[23px] items-center justify-center rounded-full border-2" style={visuallyCompleted ? { borderColor: "#2d2e2b", backgroundColor: "#2d2e2b" } : { borderColor: "#81938a", backgroundColor: "transparent" }}>
+      {visuallyCompleted ? <Check size={13} color="#ebf1ed" strokeWidth={3} /> : null}
     </Pressable>
     <Pressable className="min-h-10 min-w-0 flex-1 justify-center py-2" onPress={() => onEdit(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}>
       <View className="relative self-start">
         <Text
-          onTextLayout={task.completed ? handleTitleLayout : undefined}
-          className={`${largeText ? "text-[18px] leading-7" : "text-[15px] leading-6"} font-medium ${task.completed && !showCustomStrike ? "line-through" : ""}`}
-          style={{ color: task.completed ? "#50605a" : "#121212" }}
+          onTextLayout={handleTitleLayout}
+          className={`${largeText ? "text-[18px] leading-7" : "text-[15px] leading-6"} font-medium ${visuallyCompleted && !showCustomStrike ? "line-through" : ""}`}
+          style={{ color: visuallyCompleted ? "#50605a" : "#121212" }}
         >
           {task.title}
         </Text>
         {showCustomStrike ? titleLines.map((line, index) => (
-          <View
-            key={index}
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: line.x,
-              width: line.width,
-              top: line.y + line.height * 0.52,
-              height: 2,
-              borderRadius: 1,
-              backgroundColor: "#50605a",
-            }}
-          />
+          <AnimatedStrikeBar key={index} line={line} progress={strikeProgress} />
         )) : null}
       </View>
       {showCompletedDate && completedTimestamp ? <Text className="mt-0.5 text-[11px] font-medium" style={{ color: "#50605a" }}>Completed on {completedTimestamp}</Text> : null}

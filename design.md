@@ -41,9 +41,9 @@ The current application shell has five persistent destinations:
 | Goals | Countdown creation, pause/resume, and completion | Implemented locally |
 | Home | Reusable common notes/tasks and fast capture | Implemented locally |
 | Diary | Private journal entry and history | Preparation screen only; waits for encryption design |
-| User | Profile and preferences | Placeholder screen |
+| User | Profile, activity stats, settings, and authentication (local mode pending backend) | Implemented locally |
 
-Home is the raised center action in the shared bottom bar. The bar is part of the app shell, outside individual screens, so screen content and navigation remain independently laid out. Tapping a different tab while the note composer is open dismisses it before changing screens.
+Home is the raised center action in the shared bottom bar. The bar is part of the app shell, outside individual screens, so screen content and navigation remain independently laid out. Visited tabs remain mounted inside `TabLayer` (lazy-mounted on first visit) and crossfade smoothly on the UI thread (`opacity` + subtle `8px` vertical settle, `220ms`/`160ms` cubic easing) in lockstep with critically-damped navbar springs (`damping: 24/23`, `stiffness: 190/200`). Tapping a different tab while a bottom composer is open dismisses it before changing screens.
 
 ## 4. Visual design system
 
@@ -78,9 +78,9 @@ All five destinations (`Task`, `Goals`, `Home`, `Diary`, `User`) share `src/comp
 The app shell uses one shared floating stadium pill (`src/components/FloatingNavbar.tsx`) at 94% width, `68px` height, `34px` corner radius (full semicircular ends), centered near the bottom above the Android safe-area inset on the `#F6F8F4` canvas. It renders a warm off-white `#FFFDF7` surface with a soft diffused SVG shadow following the bar silhouette (no hard outer border stroke) and five equal `flex: 1` tab slots (`Task`, `Goals`, `Home`, `Diary`, `User`). Each tab places a centered `24px` Lucide outline icon directly above a centered single-line `11.5px` label.
 
 Its layout separates decoration from interaction and avoids Android Fabric layout bugs:
-- `NavbarBackground` is an absolutely positioned decorative SVG (`pointerEvents="none"`) initialized from window width and kept synced via `onLayout`. It renders a pure symmetrical stadium `<Rect rx={34} ry={34} />` clipped by an SVG `<Mask>` containing a concave U-cradle cutout (`buildNotchCutoutPath`, `NOTCH_HALF = 52`, strictly monotonic cubic Bézier control points `SHOULDER_CTRL = 38` > `VALLEY_CTRL = 32`, `VALLEY_DEPTH = 52`) that tracks `activeCenterX` inside `[CORNER_RADIUS + NOTCH_HALF, width - (CORNER_RADIUS + NOTCH_HALF)]`. Because the notch shoulder never crosses into the semicircular end cap, the outer corners meet the S-curve with a continuous horizontal tangent (zero pinch or wave on `Task` or `User`).
-- `computeNavbarLayout` dynamically positions all five tabs with Reanimated spring transitions: `0/4` (`Task` active), `1/3` (`Goals`), `2/2` (`Home`), `3/1` (`Diary`), and `4/0` (`User`), grouping unfocused icons neatly closer together in the remaining space on each side.
-- Every active tab shares the same floating behavior: it lifts inside the cradle with a `66px` `#b9cabe` circle holding a slightly larger `#121212` icon (`22px`) and bold label. Unfocused tabs render only smaller `#50605a` icons (`20px`) with no labels.
+- `NavbarBackground` is an absolutely positioned decorative SVG (`pointerEvents="none"`) initialized from window width and kept synced via `onLayout`. It renders a pure symmetrical stadium `<Rect rx={34} ry={34} />` clipped by an SVG `<Mask>` containing a concave U-cradle cutout (`buildNotchCutoutPath`: `NOTCH_HALF = 55`, `SHOULDER_CTRL = 35`, `VALLEY_CTRL = 40`, `VALLEY_DEPTH = 48`) that tracks `activeCenterX` inside `[CORNER_RADIUS + NOTCH_HALF + END_GAP, width - (CORNER_RADIUS + NOTCH_HALF + END_GAP)]` (`END_GAP = 3`). Both outer rounded corners remain smooth and intact for every active tab.
+- `computeNavbarLayout` dynamically positions all five tabs with Reanimated spring transitions: first (`Task`) and last (`User`) tabs use the manually tuned proportional reference positions (`END_TAB_ICONS = [0.493, 0.611, 0.718, 0.84]`, mirrored for `User`); intermediate tabs group unfocused icons closer together on each side (`1/3` for `Goals`, `2/2` for `Home`, `3/1` for `Diary`).
+- Every active tab shares the same floating behavior: it lifts inside the cradle with a `58px` `#b9cabe` circle holding a slightly larger `#121212` icon (`22px`) and bold label. Unfocused tabs render only smaller `#50605a` icons (`20px`) with no labels.
 
 ## 5. Screen design decisions
 
@@ -103,7 +103,7 @@ The composer is transient, focused, and anchored to the bottom of the app conten
 - Save is a plain text action. It is disabled for empty or whitespace-only content and enabled for trimmed text.
 - Saving updates the temporary in-memory note array, clears the draft, and closes the composer.
 - Dismissing without saving clears unsaved text. A scrim covers app content and navigation; tapping outside dismisses, while tapping the composer allows typing.
-- The composer overlays the shared navigation while closed-keyboard and moves above the keyboard when open. The Home screen and navigation retain their normal layout.
+- While any bottom composer is open or the soft keyboard is visible (`keyboardDidShow` / `keyboardDidHide`), the shared navbar stays hidden in place (`opacity: 0`, `pointerEvents="none"`) so it never floats visibly below the composer or animates down from mid-screen as the Android keyboard closes.
 - Implementation uses a sibling overlay layer and a keyboard-adjusting composer only. The whole Home screen is not wrapped in a keyboard-avoiding layout and is not removed from flex flow.
 - Android uses `softwareKeyboardLayoutMode: "resize"`; safe-area bounds keep the app layer away from the system status and navigation areas.
 
@@ -128,15 +128,15 @@ This interaction is deliberately separate from screen layout. The regression tha
 
 ### Tasks
 
-- Default to today's local calendar date and show daily completion progress.
+- Default to today's local calendar date and show animated daily completion progress (`DailyProgressCard`: smooth `850ms` cubic ease-out bar fill width + synced counting percentage readout).
 - Keep pending tasks in a rounded card with a title and add action (sort/options menu removed; explicit `minWidth: 74` prevents Android `+ Add` clipping). Task rows wrap multiline titles and do not use dividers between rows.
 - Adding or editing a dated task opens the same Home-style bottom composer overlay owned by `App.tsx` (`bg-black/45` scrim covering the navbar; tap outside to dismiss).
 - Use a centered empty card with “No tasks yet” when both sections are empty, and “All tasks completed” when only completed tasks exist.
 - Render Completed as a separate rounded card, collapsed initially, with a full-width heading row and chevron. Completing a task increments the count without auto-expanding the section. Expanded rows retain completed styling and display `Completed on <date>, <time>`.
 - Keep pending and expanded completed tasks in a stable-key list so completion can move an item between sections without replacing the screen.
-- Include a calendar affordance. Dates containing tasks are highlighted; dates without tasks remain normal. Tapping anywhere outside the calendar modal dismisses it.
+- Include a calendar affordance. Dates containing tasks are highlighted; dates without tasks remain normal. The calendar modal uses a fixed 6-row × 7-column `flex: 1` grid (constant card height across all months and picker views; ensures Saturday always renders on Android), bare month chevrons, horizontal month swiping with slide transition, a distinct `#B24C43` accent for Sundays, `"Highlighted dates have tasks"` below the month/year, and a **Year → Month → Day** picker when tapping the `[Month Year]` heading. Tapping anywhere outside the calendar modal dismisses it.
 - Selecting a date opens that date's task list and gives a clear empty-day message when there are no tasks.
-- Horizontal swipes and bare previous/next chevron arrows (no background container, `strokeWidth: 2.6`, no inline `"Go to today"` link) traverse dates. Pull-to-refresh reloads and returns to today.
+- Fast UI-thread horizontal swipes (`Gesture.Pan()` + Reanimated tumble transition combining `translateX`, `perspective: 900`, subtle `rotateY`/`rotateZ`, `scale`, and `opacity`; instant activation at `±12px`, velocity flick `|vx| > 260`, drag threshold `±42px`) and bare previous/next chevron arrows (no background container, `strokeWidth: 2.6`, no inline `"Go to today"` link) traverse dates. Pull-to-refresh reloads and returns to today.
 - Daily records remain date-keyed; unfinished tasks do not silently roll into a different day.
 - Daily tasks and calendar task-date markers use a temporary in-memory array and clear when the app process exits.
 
@@ -156,6 +156,15 @@ This interaction is deliberately separate from screen layout. The regression tha
 ### Diary
 
 Diary writing and storage remain unavailable until encryption and recovery choices have been designed and reviewed. The eventual screen supports today's editing, historical reading, calendar navigation, and explicit deletion. Historical entries are not editable under the current product rule. Diary text must not appear in logs, notifications, widgets, or server plaintext.
+
+### User & Authentication
+
+- Uses the shared `ScreenHeader` and frosted botanical-sage cards (`rgba(235, 241, 237, 0.48)`, `1px` border, no Android `elevation`).
+- Profile card shows avatar initials with 6 selectable palette presets, full name, email, `Signed in` / `Guest` badge, and `Edit profile` (or `Sign in / Create account` CTA in Guest mode).
+- Personal activity uses a 2×2 stat grid populated strictly from live stores (`dailyTasks`, `commonTasks`, `goals`, `streaks`, and `0` for Diary until persistence exists).
+- All six Account settings rows (`Personal information`, `Notifications`, `Appearance and themes`, `Privacy and security`, `Help and support`, `About Daymark`) open functional sub-views inside the User tab.
+- Sign-in, Sign-up, Forgot password, and the Logout confirmation modal share the same sage palette and never store passwords in plain text. When `EXPO_PUBLIC_API_BASE_URL` is unset, authentication runs in a clearly labeled local in-memory mode pending backend deployment.
+- Every data store is partitioned by `ownerId` (`"guest"` vs `user.id`) with optional non-destructive guest-to-account migration after sign-in.
 
 ## 6. Interaction and state design
 
@@ -208,7 +217,7 @@ For each feature:
 - Diary encryption algorithm/library, KDF calibration, secure key storage, recovery flow, and key rotation require a dedicated design before diary persistence.
 - Habit interaction and history screens are not implemented yet.
 - Notifications, widgets, backend, accounts, sync, conflict UI, and production release operations are planned milestones, not current capabilities.
-- User/profile settings are represented by a placeholder.
+- User profile, authentication UI, live activity stats, and owner-scoped in-memory isolation are implemented locally; remote backend auth, `expo-secure-store` native persistence (requires dependency + rebuild), image picker for custom photos, and server-side ownership enforcement remain pending.
 - The app remains local-first; server validation, sync queues, conflict management, and multi-device guarantees are not available yet.
 
 ## 11. Source of truth

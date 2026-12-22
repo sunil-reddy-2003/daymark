@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createDailyTask, deleteDailyTask, listDailyTasks, reorderDailyTasks, restoreDailyTask, toggleDailyTask, updateDailyTask } from "../data/dailyTasks";
+import { useCallback, useRef, useState } from "react";
+import { createDailyTask, deleteDailyTask, listDailyTasks, listDailyTasksSync, reorderDailyTasks, restoreDailyTask, toggleDailyTask, updateDailyTask } from "../data/dailyTasks";
 import { Task } from "../types/task";
 
 function byPosition(tasks: Task[]): Task[] {
@@ -7,17 +7,30 @@ function byPosition(tasks: Task[]): Task[] {
 }
 
 export function useDailyTasks(date: string) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<Task[]>(() => listDailyTasksSync(date));
+  const [loadedDate, setLoadedDate] = useState(date);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latestRequest = useRef(0);
+
+  // Read synchronously from the in-memory store on date change so swiping
+  // never flashes "No tasks yet" or a spinner before showing actual tasks.
+  if (loadedDate !== date) {
+    setLoadedDate(date);
+    setTasks(listDailyTasksSync(date));
+    setError(null);
+    setLoading(false);
+  }
 
   const refresh = useCallback(async (targetDate: string = date) => {
     const request = ++latestRequest.current;
     try {
       setError(null);
       const next = await listDailyTasks(targetDate);
-      if (request === latestRequest.current) setTasks(next);
+      if (request === latestRequest.current) {
+        setLoadedDate(targetDate);
+        setTasks(next);
+      }
     } catch (cause) {
       console.error("Failed to load temporary daily tasks:", cause);
       if (request === latestRequest.current) setError("Unable to load tasks.");
@@ -25,11 +38,6 @@ export function useDailyTasks(date: string) {
       if (request === latestRequest.current) setLoading(false);
     }
   }, [date]);
-
-  useEffect(() => {
-    const request = setTimeout(() => { setLoading(true); void refresh(); }, 0);
-    return () => clearTimeout(request);
-  }, [refresh]);
 
   const addTask = async (title: string) => {
     try {

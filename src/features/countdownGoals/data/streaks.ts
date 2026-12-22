@@ -1,8 +1,44 @@
 import { localDateKey, shiftDateKey } from "../domain/dates";
 import { StreakGoal } from "../types/goal";
 
-// Temporary in-memory store. Streak goals are discarded when the app process ends.
-let streaks: StreakGoal[] = [];
+// Temporary in-memory store partitioned by ownerId. Streak goals are discarded when the app process ends.
+const streaksByOwner = new Map<string, StreakGoal[]>();
+let activeOwnerId = "guest";
+
+function readBucket(ownerId = activeOwnerId): StreakGoal[] {
+  return streaksByOwner.get(ownerId) ?? [];
+}
+
+function writeBucket(next: StreakGoal[], ownerId = activeOwnerId): void {
+  streaksByOwner.set(ownerId, next);
+}
+
+export function setStreaksOwner(ownerId: string): void {
+  activeOwnerId = ownerId || "guest";
+}
+
+export function getBestStreakCount(ownerId = activeOwnerId): number {
+  return readBucket(ownerId).reduce((max, goal) => Math.max(max, goal.streak), 0);
+}
+
+export function hasGuestStreaks(): boolean {
+  return readBucket("guest").length > 0;
+}
+
+export function migrateGuestStreaksToOwner(targetOwnerId: string): number {
+  if (!targetOwnerId || targetOwnerId === "guest") return 0;
+  const guestItems = readBucket("guest");
+  if (guestItems.length === 0) return 0;
+  const existing = readBucket(targetOwnerId);
+  const existingIds = new Set(existing.map((item) => item.id));
+  const copied = guestItems
+    .filter((item) => !existingIds.has(item.id))
+    .map((item) => ({ ...item, id: `migrated-${item.id}` }));
+  if (copied.length > 0) {
+    writeBucket([...existing, ...copied], targetOwnerId);
+  }
+  return copied.length;
+}
 
 function withTodayStatus(goal: StreakGoal, today = localDateKey(new Date())): StreakGoal {
   const checkedInToday = goal.lastCheckInDate === today;
@@ -13,17 +49,19 @@ export async function reconcileMissedStreaks(): Promise<void> {
   const today = localDateKey(new Date());
   const yesterday = shiftDateKey(today, -1);
   const nowIso = new Date().toISOString();
-  streaks = streaks.map((goal) => {
-    if (goal.lastCheckInDate && goal.lastCheckInDate < yesterday && goal.streak > 0) {
-      return { ...goal, streak: 0, checkedInToday: false, updatedAt: nowIso };
-    }
-    return goal;
-  });
+  writeBucket(
+    readBucket().map((goal) => {
+      if (goal.lastCheckInDate && goal.lastCheckInDate < yesterday && goal.streak > 0) {
+        return { ...goal, streak: 0, checkedInToday: false, updatedAt: nowIso };
+      }
+      return goal;
+    }),
+  );
 }
 
 export async function listStreaks(): Promise<StreakGoal[]> {
   const today = localDateKey(new Date());
-  return streaks
+  return readBucket()
     .slice()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((goal) => withTodayStatus(goal, today));
@@ -35,8 +73,8 @@ export async function createStreak(name: string): Promise<void> {
     throw new Error("Goal names must contain 1–15 characters.");
   }
   const nowIso = new Date().toISOString();
-  streaks = [
-    ...streaks,
+  writeBucket([
+    ...readBucket(),
     {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       name: trimmedName,
@@ -46,7 +84,7 @@ export async function createStreak(name: string): Promise<void> {
       createdAt: nowIso,
       updatedAt: nowIso,
     },
-  ];
+  ]);
 }
 
 export async function updateStreak(id: string, name: string): Promise<void> {
@@ -55,8 +93,10 @@ export async function updateStreak(id: string, name: string): Promise<void> {
     throw new Error("Goal names must contain 1–15 characters.");
   }
   const nowIso = new Date().toISOString();
-  streaks = streaks.map((goal) =>
-    goal.id === id ? { ...goal, name: trimmedName, updatedAt: nowIso } : goal,
+  writeBucket(
+    readBucket().map((goal) =>
+      goal.id === id ? { ...goal, name: trimmedName, updatedAt: nowIso } : goal,
+    ),
   );
 }
 
@@ -65,21 +105,23 @@ export async function checkInStreak(id: string): Promise<boolean> {
   const today = localDateKey(new Date());
   const nowIso = new Date().toISOString();
   let didIncrement = false;
-  streaks = streaks.map((goal) => {
-    if (goal.id !== id) return goal;
-    if (goal.lastCheckInDate === today) return goal;
-    didIncrement = true;
-    return {
-      ...goal,
-      streak: goal.streak + 1,
-      lastCheckInDate: today,
-      checkedInToday: true,
-      updatedAt: nowIso,
-    };
-  });
+  writeBucket(
+    readBucket().map((goal) => {
+      if (goal.id !== id) return goal;
+      if (goal.lastCheckInDate === today) return goal;
+      didIncrement = true;
+      return {
+        ...goal,
+        streak: goal.streak + 1,
+        lastCheckInDate: today,
+        checkedInToday: true,
+        updatedAt: nowIso,
+      };
+    }),
+  );
   return didIncrement;
 }
 
 export async function deleteStreak(id: string): Promise<void> {
-  streaks = streaks.filter((goal) => goal.id !== id);
+  writeBucket(readBucket().filter((goal) => goal.id !== id));
 }
