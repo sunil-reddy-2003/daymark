@@ -194,9 +194,9 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
   </View>;
   const header = <View className="pb-1">
     <View className="mx-5 mb-3 flex-row items-center justify-between rounded-[20px] border px-3 py-2.5" style={GLASS_CARD}>
-      <Pressable className="h-10 w-10 items-center justify-center rounded-xl active:opacity-70" style={{ backgroundColor: "rgba(185, 202, 190, 0.55)" }} onPress={() => setSelectedDate((date) => shiftDate(date, -1))} accessibilityLabel="Previous day"><ChevronLeft size={20} color="#2d2e2b" /></Pressable>
-      <View className="flex-1 items-center px-2"><Text className="text-center text-[13px] font-bold" style={{ color: "#121212" }}>{formatDate(selectedDate)}</Text>{selectedKey !== todayKey ? <Pressable onPress={() => setSelectedDate(new Date())}><Text className="mt-1 text-[10px] font-bold" style={{ color: "#50605a" }}>Go to today</Text></Pressable> : null}</View>
-      <Pressable className="h-10 w-10 items-center justify-center rounded-xl active:opacity-70" style={{ backgroundColor: "rgba(185, 202, 190, 0.55)" }} onPress={() => setSelectedDate((date) => shiftDate(date, 1))} accessibilityLabel="Next day"><ChevronRight size={20} color="#2d2e2b" /></Pressable>
+      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, -1))} accessibilityLabel="Previous day"><ChevronLeft size={22} color="#2d2e2b" strokeWidth={2.6} /></Pressable>
+      <View className="flex-1 items-center px-2"><Text className="text-center text-[13px] font-bold" style={{ color: "#121212" }}>{formatDate(selectedDate)}</Text></View>
+      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, 1))} accessibilityLabel="Next day"><ChevronRight size={22} color="#2d2e2b" strokeWidth={2.6} /></Pressable>
     </View>
     <View className="mx-5 mb-5 rounded-[22px] p-4" style={{ backgroundColor: "#2d2e2b", borderWidth: 1, borderColor: "rgba(235, 241, 237, 0.2)" }}>
       <View className="mb-3 flex-row items-center justify-between"><View><Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>Daily progress</Text><Text className="mt-1 text-[11px]" style={{ color: "#b9cabe" }}>{completedTasks.length} of {tasks.length} complete</Text></View><Text className="text-[21px] font-extrabold" style={{ color: "#ebf1ed" }}>{progress}%</Text></View>

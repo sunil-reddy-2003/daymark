@@ -1,8 +1,9 @@
-import React, { memo, useCallback, useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Dimensions, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, Mask, Path, Rect } from "react-native-svg";
 import Animated, {
   Easing,
+  SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -42,14 +43,19 @@ const RISE = 22;
 const SVG_HEIGHT = BAR_HEIGHT + RISE;
 const CORNER_RADIUS = BAR_HEIGHT / 2;
 const TOP_Y = RISE;
-const BOTTOM_Y = SVG_HEIGHT;
 
-const ACTIVE_CIRCLE_SIZE = 66;
+const ACTIVE_CIRCLE_SIZE = 58;
+const ITEM_HIT_WIDTH = 66;
 
-const NOTCH_HALF = 66;
-const SHOULDER_CTRL = 36;
+const NOTCH_HALF = 55;
+const SHOULDER_CTRL = 35;
 const VALLEY_CTRL = 40;
-const VALLEY_DEPTH = 52; // dips down from TOP_Y (22) to 74, leaving 6px gap under the 66px circle
+const VALLEY_DEPTH = 48;
+const CRADLE_CLEAR = NOTCH_HALF + 16;
+// Small flat space between the rounded bar end and the dip
+const END_GAP = 3;
+// Icon positions from the reference (Task selected), as a share of bar width
+const END_TAB_ICONS = [0.493, 0.611, 0.718, 0.84];
 
 const COLORS = {
   surface: "#ebf1ed",
@@ -62,105 +68,92 @@ const COLORS = {
 const NOTCH_SPRING = { damping: 21, stiffness: 210, mass: 0.78 };
 const ITEM_SPRING = { damping: 20, stiffness: 220, mass: 0.72 };
 
-function clamp(value: number, min: number, max: number): number {
-  "worklet";
-  return Math.min(Math.max(value, min), max);
+interface NavbarLayoutMetrics {
+  activeX: number;
+  centers: number[];
 }
 
 /**
- * Draws the floating stadium pill with a smooth concave U-cradle centered at
- * tab index `activeIdx` (0..4). Smoothly blends into the semicircular end caps
- * when the notch approaches the left (Task) or right (User) edge so the path
- * never self-intersects on any screen width.
+ * Computes mirror-symmetrical horizontal centers for all 5 tabs given the bar
+ * width and active tab index `k` (0..4), and groups unfocused icons closer
+ * together in the remaining space on each side.
  */
-function buildNavbarPath(width: number, activeIdx: number): string {
+function computeNavbarLayout(width: number, k: number): NavbarLayoutMetrics {
+  const count = NAV_ITEMS.length;
+  const minActiveX = CORNER_RADIUS + NOTCH_HALF + END_GAP;
+  const maxActiveX = width - minActiveX;
+  const activeX = minActiveX + (k / (count - 1)) * (maxActiveX - minActiveX);
+
+  // First and last tab: use the reference spacing (mirrored for the last tab)
+  if (k === 0) {
+    return { activeX, centers: [activeX, ...END_TAB_ICONS.map((p) => p * width)] };
+  }
+  if (k === count - 1) {
+    const mirrored = END_TAB_ICONS.map((p) => (1 - p) * width).reverse();
+    return { activeX, centers: [...mirrored, activeX] };
+  }
+
+  const leftCount = k;
+  const rightCount = count - 1 - k;
+
+  const leftStart = CORNER_RADIUS + 8;
+  const leftEnd = activeX - CRADLE_CLEAR;
+  const rightStart = activeX + CRADLE_CLEAR;
+  const rightEnd = width - (CORNER_RADIUS + 8);
+
+  const availLeft = Math.max(0, leftEnd - leftStart);
+  const availRight = Math.max(0, rightEnd - rightStart);
+  const targetStep = Math.min(50, Math.max(38, (width - 150) / 4));
+
+  const centers: number[] = [];
+  for (let i = 0; i < count; i++) {
+    if (i === k) {
+      centers.push(activeX);
+    } else if (i < k) {
+      if (leftCount === 1) {
+        centers.push(leftStart + availLeft * 0.45);
+      } else {
+        const maxStep = availLeft / (leftCount - 1);
+        const step = Math.min(targetStep, maxStep);
+        const groupWidth = step * (leftCount - 1);
+        const groupStart = leftStart + (availLeft - groupWidth) / 2;
+        centers.push(groupStart + i * step);
+      }
+    } else {
+      const rIdx = i - k - 1;
+      if (rightCount === 1) {
+        centers.push(rightStart + availRight * 0.55);
+      } else {
+        const maxStep = availRight / (rightCount - 1);
+        const step = Math.min(targetStep, maxStep);
+        const groupWidth = step * (rightCount - 1);
+        const groupStart = rightStart + (availRight - groupWidth) / 2;
+        centers.push(groupStart + rIdx * step);
+      }
+    }
+  }
+
+  return { activeX, centers };
+}
+
+/**
+ * Draws the symmetrical concave U-cradle cutout centered at `cx`.
+ * Used inside an SVG `<Mask>` over a pure stadium `<Rect>`.
+ */
+function buildNotchCutoutPath(cx: number): string {
   "worklet";
-  const left = 0;
-  const right = width;
-  const top = TOP_Y;
-  const bottom = BOTTOM_Y;
-  const r = CORNER_RADIUS;
-  const slotWidth = width / NAV_ITEMS.length;
-  const cx = (activeIdx + 0.5) * slotWidth;
-  const valleyY = top + VALLEY_DEPTH;
+  const top = TOP_Y - 4;
+  const shoulderY = TOP_Y;
+  const valleyY = TOP_Y + VALLEY_DEPTH;
 
-  const leftFlatEnd = left + r;
-  const rightFlatStart = right - r;
-
-  const rawLeftShoulder = cx - NOTCH_HALF;
-  const rawRightShoulder = cx + NOTCH_HALF;
-
-  // 0 = full flat shoulder fits; 1 = notch fully touches the rounded end cap
-  const leftEdgeT = clamp((leftFlatEnd - rawLeftShoulder) / NOTCH_HALF, 0, 1);
-  const rightEdgeT = clamp((rawRightShoulder - rightFlatStart) / NOTCH_HALF, 0, 1);
-
-  // Start at bottom-left of the pill (after the left semicircle)
-  const parts: string[] = [
-    `M ${leftFlatEnd} ${bottom}`,
-    // Left semicircle from bottom-left (left+r, bottom) up to (left, top+r)
-    `A ${r} ${r} 0 0 1 ${left} ${top + r}`,
-  ];
-
-  // Top-left transition -> left shoulder -> valley bottom
-  if (leftEdgeT > 0.001) {
-    // Interpolate from standard top-left cap + concave S-curve into a smooth
-    // concentric cup rising from the leftmost equator (left, top+r) to (cx, valleyY).
-    const capArcEndX = leftFlatEnd * (1 - leftEdgeT) + left * leftEdgeT;
-    const capArcEndY = top * (1 - leftEdgeT) + (top + r) * leftEdgeT;
-    const lCtrl1X =
-      (rawLeftShoulder + SHOULDER_CTRL) * (1 - leftEdgeT) + left * leftEdgeT;
-    const lCtrl1Y = top * (1 - leftEdgeT) + (valleyY - 6) * leftEdgeT;
-    const lCtrl2X =
-      (cx - VALLEY_CTRL) * (1 - leftEdgeT) + (cx - r * 0.48) * leftEdgeT;
-
-    if (leftEdgeT < 0.999) {
-      parts.push(`Q ${left} ${top} ${capArcEndX} ${capArcEndY}`);
-    }
-    const clampedShoulderX = Math.max(leftFlatEnd, rawLeftShoulder);
-    if (leftEdgeT < 0.05 && clampedShoulderX > leftFlatEnd) {
-      parts.push(`L ${clampedShoulderX} ${top}`);
-    }
-    parts.push(
-      `C ${lCtrl1X} ${lCtrl1Y} ${lCtrl2X} ${valleyY} ${cx} ${valleyY}`,
-    );
-  } else {
-    parts.push(`A ${r} ${r} 0 0 1 ${leftFlatEnd} ${top}`);
-    parts.push(`L ${rawLeftShoulder} ${top}`);
-    parts.push(
-      `C ${cx - SHOULDER_CTRL} ${top} ${cx - VALLEY_CTRL} ${valleyY} ${cx} ${valleyY}`,
-    );
-  }
-
-  // Valley bottom -> right shoulder -> top-right transition
-  if (rightEdgeT > 0.001) {
-    const rCtrl1X =
-      (cx + VALLEY_CTRL) * (1 - rightEdgeT) + (cx + r * 0.48) * rightEdgeT;
-    const rCtrl2X =
-      (rawRightShoulder - SHOULDER_CTRL) * (1 - rightEdgeT) + right * rightEdgeT;
-    const rCtrl2Y = top * (1 - rightEdgeT) + (valleyY - 6) * rightEdgeT;
-    const capArcStartX = rightFlatStart * (1 - rightEdgeT) + right * rightEdgeT;
-    const capArcStartY = top * (1 - rightEdgeT) + (top + r) * rightEdgeT;
-
-    parts.push(
-      `C ${rCtrl1X} ${valleyY} ${rCtrl2X} ${rCtrl2Y} ${capArcStartX} ${capArcStartY}`,
-    );
-    if (rightEdgeT < 0.999) {
-      parts.push(`Q ${right} ${top} ${right} ${top + r}`);
-    }
-  } else {
-    parts.push(
-      `C ${cx + VALLEY_CTRL} ${valleyY} ${cx + SHOULDER_CTRL} ${top} ${rawRightShoulder} ${top}`,
-    );
-    parts.push(`L ${rightFlatStart} ${top}`);
-    parts.push(`A ${r} ${r} 0 0 1 ${right} ${top + r}`);
-  }
-
-  // Right semicircle down to bottom-right, then bottom edge back to start
-  parts.push(`A ${r} ${r} 0 0 1 ${rightFlatStart} ${bottom}`);
-  parts.push(`L ${leftFlatEnd} ${bottom}`);
-  parts.push("Z");
-
-  return parts.join(" ");
+  return [
+    `M ${cx - NOTCH_HALF} ${top}`,
+    `L ${cx - NOTCH_HALF} ${shoulderY}`,
+    `C ${cx - SHOULDER_CTRL} ${shoulderY} ${cx - VALLEY_CTRL} ${valleyY} ${cx} ${valleyY}`,
+    `C ${cx + VALLEY_CTRL} ${valleyY} ${cx + SHOULDER_CTRL} ${shoulderY} ${cx + NOTCH_HALF} ${shoulderY}`,
+    `L ${cx + NOTCH_HALF} ${top}`,
+    "Z",
+  ].join(" ");
 }
 
 interface FloatingNavbarProps {
@@ -172,11 +165,16 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
   const [barWidth, setBarWidth] = useState(() =>
     Math.round(Dimensions.get("window").width * 0.94),
   );
-  const activeIndex = useSharedValue(TAB_INDEX[activeTab]);
+  const activeIdx = TAB_INDEX[activeTab];
+  const layout = useMemo(
+    () => computeNavbarLayout(barWidth, activeIdx),
+    [barWidth, activeIdx],
+  );
+  const activeCenterX = useSharedValue(layout.activeX);
 
   useEffect(() => {
-    activeIndex.value = withSpring(TAB_INDEX[activeTab], NOTCH_SPRING);
-  }, [activeTab, activeIndex]);
+    activeCenterX.value = withSpring(layout.activeX, NOTCH_SPRING);
+  }, [layout.activeX, activeCenterX]);
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const measuredWidth = Math.round(event.nativeEvent.layout.width);
@@ -188,16 +186,16 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
   return (
     <View style={styles.dock}>
       <View style={styles.navbarContainer} onLayout={handleLayout}>
-        <NavbarBackground width={barWidth} activeIndex={activeIndex} />
+        <NavbarBackground width={barWidth} activeCenterX={activeCenterX} />
         <View style={styles.navigationRow}>
-          {NAV_ITEMS.map((item) => (
-            <View key={item.key} style={styles.tabSlot}>
-              <NavTabItem
-                item={item}
-                selected={activeTab === item.key}
-                onPress={onSelectTab}
-              />
-            </View>
+          {NAV_ITEMS.map((item, index) => (
+            <NavTabItem
+              key={item.key}
+              item={item}
+              targetCenterX={layout.centers[index]}
+              selected={activeTab === item.key}
+              onPress={onSelectTab}
+            />
           ))}
         </View>
       </View>
@@ -207,19 +205,15 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
 
 interface NavbarBackgroundProps {
   width: number;
-  activeIndex: { value: number };
+  activeCenterX: SharedValue<number>;
 }
 
 const NavbarBackground = memo(function NavbarBackground({
   width,
-  activeIndex,
+  activeCenterX,
 }: NavbarBackgroundProps) {
-  const surfaceProps = useAnimatedProps(() => ({
-    d: width > 0 ? buildNavbarPath(width, activeIndex.value) : "",
-  }));
-
-  const shadowOuterProps = useAnimatedProps(() => ({
-    d: width > 0 ? buildNavbarPath(width, activeIndex.value) : "",
+  const notchCutoutProps = useAnimatedProps(() => ({
+    d: width > 0 ? buildNotchCutoutPath(activeCenterX.value) : "",
   }));
 
   if (width <= 0) {
@@ -233,13 +227,42 @@ const NavbarBackground = memo(function NavbarBackground({
         height={SVG_HEIGHT + 12}
         viewBox={`0 0 ${width} ${SVG_HEIGHT + 12}`}
       >
-        <AnimatedPath
-          animatedProps={shadowOuterProps}
+        <Defs>
+          <Mask id="navbar-pill-mask">
+            <Rect
+              x={0}
+              y={TOP_Y}
+              width={width}
+              height={BAR_HEIGHT}
+              rx={CORNER_RADIUS}
+              ry={CORNER_RADIUS}
+              fill="#FFFFFF"
+            />
+            <AnimatedPath animatedProps={notchCutoutProps} fill="#000000" />
+          </Mask>
+        </Defs>
+        <Rect
+          x={0}
+          y={TOP_Y}
+          width={width}
+          height={BAR_HEIGHT}
+          rx={CORNER_RADIUS}
+          ry={CORNER_RADIUS}
           fill={COLORS.shadow}
           fillOpacity={0.07}
           transform="translate(0, 4)"
+          mask="url(#navbar-pill-mask)"
         />
-        <AnimatedPath animatedProps={surfaceProps} fill={COLORS.surface} />
+        <Rect
+          x={0}
+          y={TOP_Y}
+          width={width}
+          height={BAR_HEIGHT}
+          rx={CORNER_RADIUS}
+          ry={CORNER_RADIUS}
+          fill={COLORS.surface}
+          mask="url(#navbar-pill-mask)"
+        />
       </Svg>
     </View>
   );
@@ -247,15 +270,26 @@ const NavbarBackground = memo(function NavbarBackground({
 
 interface NavTabItemProps {
   item: NavItemConfig;
+  targetCenterX: number;
   selected: boolean;
   onPress: (tab: NavTab) => void;
 }
 
-const NavTabItem = memo(function NavTabItem({ item, selected, onPress }: NavTabItemProps) {
+const NavTabItem = memo(function NavTabItem({
+  item,
+  targetCenterX,
+  selected,
+  onPress,
+}: NavTabItemProps) {
   const Icon = item.icon;
+  const centerX = useSharedValue(targetCenterX);
   const selection = useSharedValue(selected ? 1 : 0);
   const pressScale = useSharedValue(1);
   const [pressed, setPressed] = useState(false);
+
+  useEffect(() => {
+    centerX.value = withSpring(targetCenterX, NOTCH_SPRING);
+  }, [targetCenterX, centerX]);
 
   useEffect(() => {
     selection.value = withSpring(selected ? 1 : 0, ITEM_SPRING);
@@ -279,10 +313,14 @@ const NavTabItem = memo(function NavTabItem({ item, selected, onPress }: NavTabI
     setPressed(false);
   }, []);
 
+  const slotAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: centerX.value - ITEM_HIT_WIDTH / 2 }],
+  }));
+
   const contentAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: -21 * selection.value },
-      { scale: pressScale.value * (0.96 + 0.04 * selection.value) },
+      { scale: pressScale.value * (0.94 + 0.08 * selection.value) },
     ],
   }));
 
@@ -299,35 +337,34 @@ const NavTabItem = memo(function NavTabItem({ item, selected, onPress }: NavTabI
   }));
 
   return (
-    <Pressable
-      onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={item.label}
-      style={styles.tabButton}
-    >
-      <Animated.View style={[styles.tabInner, contentAnimatedStyle]}>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.activeCircle, circleAnimatedStyle]}
-        />
-        <Icon
-          size={24}
-          color={selected ? COLORS.emerald : COLORS.muted}
-          strokeWidth={selected ? 2.3 : 1.95}
-        />
-        <Text
-          style={[
-            styles.label,
-            selected ? styles.labelActive : styles.labelInactive,
-          ]}
-        >
-          {item.label}
-        </Text>
-      </Animated.View>
-    </Pressable>
+    <Animated.View style={[styles.tabSlot, slotAnimatedStyle]}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        accessibilityLabel={item.label}
+        style={styles.tabButton}
+      >
+        <Animated.View style={[styles.tabInner, contentAnimatedStyle]}>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.activeCircle, circleAnimatedStyle]}
+          />
+          <Icon
+            size={selected ? 22 : 20}
+            color={selected ? COLORS.emerald : COLORS.muted}
+            strokeWidth={selected ? 2.25 : 1.9}
+          />
+          {selected ? (
+            <Text style={[styles.label, styles.labelActive]}>
+              {item.label}
+            </Text>
+          ) : null}
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
   );
 });
 
@@ -357,13 +394,15 @@ const styles = StyleSheet.create({
   navigationRow: {
     width: "100%",
     height: BAR_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
+    position: "relative",
     overflow: "visible",
     zIndex: 2,
   },
   tabSlot: {
-    flex: 1,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: ITEM_HIT_WIDTH,
     height: BAR_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
@@ -405,10 +444,6 @@ const styles = StyleSheet.create({
   labelActive: {
     fontWeight: "700",
     color: COLORS.emerald,
-  },
-  labelInactive: {
-    fontWeight: "600",
-    color: COLORS.muted,
   },
 });
 

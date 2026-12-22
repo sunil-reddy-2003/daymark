@@ -78,9 +78,9 @@ All five destinations (`Task`, `Goals`, `Home`, `Diary`, `User`) share `src/comp
 The app shell uses one shared floating stadium pill (`src/components/FloatingNavbar.tsx`) at 94% width, `68px` height, `34px` corner radius (full semicircular ends), centered near the bottom above the Android safe-area inset on the `#F6F8F4` canvas. It renders a warm off-white `#FFFDF7` surface with a soft diffused SVG shadow following the bar silhouette (no hard outer border stroke) and five equal `flex: 1` tab slots (`Task`, `Goals`, `Home`, `Diary`, `User`). Each tab places a centered `24px` Lucide outline icon directly above a centered single-line `11.5px` label.
 
 Its layout separates decoration from interaction and avoids Android Fabric layout bugs:
-- `NavbarBackground` is an absolutely positioned decorative SVG (`pointerEvents="none"`) initialized from window width and kept synced via `onLayout`. A single Reanimated `activeIndex` shared value (`0..4`) smoothly glides the concave U-cradle (`~6px` clearance around the raised `66px` circle) to whichever tab is active, blending seamlessly into the semicircular end caps for the outer `Task` and `User` tabs.
-- `NavigationRow` explicitly uses `width: "100%"` and five plain `flex: 1` `<View>` slots around static-styled `Pressable` buttons and full-width `Text` labels (without `numberOfLines` or `includeFontPadding: false`) so tabs always span 20% each with zero ellipsis truncation on Android.
-- Every active tab shares the same floating behavior: it lifts inside the cradle with a `66px` `#CDFF9B` circle holding **both** its `#203D43` icon and bold label, while inactive tabs sit centered in the pill with muted `#75858A` icons and labels.
+- `NavbarBackground` is an absolutely positioned decorative SVG (`pointerEvents="none"`) initialized from window width and kept synced via `onLayout`. It renders a pure symmetrical stadium `<Rect rx={34} ry={34} />` clipped by an SVG `<Mask>` containing a concave U-cradle cutout (`buildNotchCutoutPath`, `NOTCH_HALF = 52`, strictly monotonic cubic Bézier control points `SHOULDER_CTRL = 38` > `VALLEY_CTRL = 32`, `VALLEY_DEPTH = 52`) that tracks `activeCenterX` inside `[CORNER_RADIUS + NOTCH_HALF, width - (CORNER_RADIUS + NOTCH_HALF)]`. Because the notch shoulder never crosses into the semicircular end cap, the outer corners meet the S-curve with a continuous horizontal tangent (zero pinch or wave on `Task` or `User`).
+- `computeNavbarLayout` dynamically positions all five tabs with Reanimated spring transitions: `0/4` (`Task` active), `1/3` (`Goals`), `2/2` (`Home`), `3/1` (`Diary`), and `4/0` (`User`), grouping unfocused icons neatly closer together in the remaining space on each side.
+- Every active tab shares the same floating behavior: it lifts inside the cradle with a `66px` `#b9cabe` circle holding a slightly larger `#121212` icon (`22px`) and bold label. Unfocused tabs render only smaller `#50605a` icons (`20px`) with no labels.
 
 ## 5. Screen design decisions
 
@@ -136,7 +136,7 @@ This interaction is deliberately separate from screen layout. The regression tha
 - Keep pending and expanded completed tasks in a stable-key list so completion can move an item between sections without replacing the screen.
 - Include a calendar affordance. Dates containing tasks are highlighted; dates without tasks remain normal. Tapping anywhere outside the calendar modal dismisses it.
 - Selecting a date opens that date's task list and gives a clear empty-day message when there are no tasks.
-- Horizontal swipes and previous/next controls traverse dates. Pull-to-refresh reloads and returns to today.
+- Horizontal swipes and bare previous/next chevron arrows (no background container, `strokeWidth: 2.6`, no inline `"Go to today"` link) traverse dates. Pull-to-refresh reloads and returns to today.
 - Daily records remain date-keyed; unfinished tasks do not silently roll into a different day.
 - Daily tasks and calendar task-date markers use a temporary in-memory array and clear when the app process exits.
 
