@@ -11,16 +11,22 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Plus, RefreshCw } from "lucide-react-native";
-import { listTaskDates } from "../data/dailyTasks";
+import { DeletedTaskSnapshot, listTaskDates } from "../data/dailyTasks";
 import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import ScreenHeader from "../../../components/ScreenHeader";
 import TaskItem from "../components/TaskItem";
 import { useDailyTasks } from "../hooks/useDailyTasks";
-import { Task } from "../types/task";
+import { Task, TaskRepeatRule } from "../types/task";
 
 interface DailyTasksScreenProps {
   composerVisible: boolean;
-  onOpenComposer: (initialTitle: string, isEditing: boolean, onSave: (title: string) => Promise<void>) => void;
+  onOpenComposer: (
+    initialTitle: string,
+    isEditing: boolean,
+    initialDate: string,
+    initialRepeatRule: TaskRepeatRule | null,
+    onSave: (title: string, repeatRule: TaskRepeatRule | null) => Promise<void>,
+  ) => void;
 }
 
 function dateKey(date: Date): string {
@@ -48,7 +54,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedKey = dateKey(selectedDate);
   const { tasks, loading, error, addTask, updateTask, toggleTask, deleteTask, restoreTask, reorderTasks, refresh } = useDailyTasks(selectedKey);
-  const [deletedTask, setDeletedTask] = useState<Task | null>(null);
+  const [deletedTask, setDeletedTask] = useState<DeletedTaskSnapshot | null>(null);
   const [completedExpanded, setCompletedExpanded] = useState(false);
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarView, setCalendarView] = useState<"days" | "years" | "months">("days");
@@ -181,10 +187,10 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
     else shiftCalendarMonth(1);
   };
   const openNewTask = useCallback(() => {
-    onOpenComposer("", false, async (title) => {
-      await addTask(title);
+    onOpenComposer("", false, selectedKey, null, async (title, repeatRule) => {
+      await addTask(title, repeatRule);
     });
-  }, [addTask, onOpenComposer]);
+  }, [addTask, onOpenComposer, selectedKey]);
   const handleDelete = useCallback((task: Task) => {
     void (async () => {
       const removed = await deleteTask(task.id);
@@ -195,10 +201,10 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
     })();
   }, [deleteTask]);
   const editTask = useCallback((task: Task) => {
-    onOpenComposer(task.title, true, async (title) => {
-      await updateTask(task.id, title);
+    onOpenComposer(task.title, true, selectedKey, task.repeatRule ?? null, async (title, repeatRule) => {
+      await updateTask(task.id, title, repeatRule);
     });
-  }, [onOpenComposer, updateTask]);
+  }, [onOpenComposer, selectedKey, updateTask]);
   const toggleFromList = useCallback((id: string) => {
     void toggleTask(id);
   }, [toggleTask]);
@@ -414,7 +420,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
       overScrollMode="always"
     />}
     </Animated.View>
-    {deletedTask ? <View className="absolute bottom-4 left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ backgroundColor: "#2d2e2b" }}><Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>Task deleted</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: "#b9cabe" }}>Undo</Text></Pressable></View> : null}
+    {deletedTask ? <View className="absolute bottom-4 left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ backgroundColor: "#2d2e2b" }}><Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>{deletedTask.series ? "Recurring task deleted" : "Task deleted"}</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: "#b9cabe" }}>Undo</Text></Pressable></View> : null}
     <Modal visible={calendarVisible} transparent animationType="fade" onRequestClose={closeCalendar}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <View className="flex-1 justify-center px-5" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}>

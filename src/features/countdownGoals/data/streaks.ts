@@ -21,6 +21,29 @@ export function getBestStreakCount(ownerId = activeOwnerId): number {
   return readBucket(ownerId).reduce((max, goal) => Math.max(max, goal.streak), 0);
 }
 
+export function getStreaksActivitySummary(ownerId = activeOwnerId) {
+  const today = localDateKey(new Date());
+  const items = readBucket(ownerId);
+  const bestStreak = items.reduce((max, g) => Math.max(max, g.streak), 0);
+  const checkedInToday = items.filter((g) => g.lastCheckInDate === today).length;
+  const recent = items
+    .slice()
+    .sort((a, b) => b.streak - a.streak || b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 5)
+    .map((g) => ({
+      id: g.id,
+      title: g.name,
+      meta: `${g.streak} day${g.streak === 1 ? "" : "s"} · ${g.lastCheckInDate === today ? "Checked in today" : "Not checked in"}`,
+    }));
+  return {
+    bestStreak,
+    checkedInToday,
+    total: items.length,
+    remainingToday: Math.max(0, items.length - checkedInToday),
+    recent,
+  };
+}
+
 export function hasGuestStreaks(): boolean {
   return readBucket("guest").length > 0;
 }

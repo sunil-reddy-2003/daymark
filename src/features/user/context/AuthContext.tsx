@@ -20,6 +20,7 @@ import {
   setStreaksOwner,
 } from "../../countdownGoals/data/streaks";
 import {
+  changeAccountPassword,
   isRemoteAuthConfigured,
   loadPreferencesForOwner,
   registerAccount,
@@ -58,6 +59,7 @@ interface AuthContextValue {
     avatarPreset?: AvatarPresetId;
   }) => Promise<AuthResult<AuthSession>>;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult<string>>;
   requestPasswordReset: (email: string) => Promise<AuthResult<string>>;
   migrateGuestData: () => number;
   dismissGuestMigration: () => void;
@@ -219,6 +221,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [ownerId],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<AuthResult<string>> => {
+      if (!session) {
+        return { ok: false, error: "Sign in to change your password." };
+      }
+      return changeAccountPassword(session, currentPassword, newPassword);
+    },
+    [session],
+  );
+
   const requestPasswordReset = useCallback(
     async (email: string) => requestPasswordResetService(email),
     [],
@@ -257,6 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       updateProfile,
       updatePreferences,
+      changePassword,
       requestPasswordReset,
       migrateGuestData,
       dismissGuestMigration,
@@ -274,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       updateProfile,
       updatePreferences,
+      changePassword,
       requestPasswordReset,
       migrateGuestData,
       dismissGuestMigration,

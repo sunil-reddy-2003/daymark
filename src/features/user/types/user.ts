@@ -63,14 +63,58 @@ export interface AuthResult<T = AuthSession> {
   error?: string;
 }
 
+export type ActivityCategory =
+  | "daily_tasks"
+  | "common_tasks"
+  | "goals"
+  | "streaks"
+  | "diary";
+
+export interface ActivityRecentItem {
+  id: string;
+  title: string;
+  meta: string;
+}
+
+export interface DetailedActivityStats {
+  dailyTasks: {
+    completed: number;
+    pending: number;
+    recurringSeries: number;
+    total: number;
+    recent: ActivityRecentItem[];
+  };
+  commonTasks: {
+    completed: number;
+    pending: number;
+    total: number;
+    recent: ActivityRecentItem[];
+  };
+  goals: {
+    active: number;
+    paused: number;
+    completed: number;
+    total: number;
+    recent: ActivityRecentItem[];
+  };
+  streaks: {
+    bestStreak: number;
+    checkedInToday: number;
+    remainingToday: number;
+    total: number;
+    recent: ActivityRecentItem[];
+  };
+  diary: {
+    totalEntries: number;
+    recent: ActivityRecentItem[];
+  };
+}
+
 export type UserRoute =
   | "main"
   | "sign_in"
   | "sign_up"
   | "edit_profile"
-  | "personal_info"
-  | "notifications"
-  | "appearance"
-  | "privacy"
-  | "help"
-  | "about";
+  | "settings"
+  | "change_password"
+  | "activity_detail";

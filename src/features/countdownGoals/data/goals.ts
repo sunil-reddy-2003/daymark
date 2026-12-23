@@ -31,6 +31,28 @@ export function getCompletedGoalsCount(ownerId = activeOwnerId): number {
   return readGoals(ownerId).filter((goal) => goal.status === "completed").length;
 }
 
+export function getGoalsActivitySummary(ownerId = activeOwnerId) {
+  const items = readGoals(ownerId);
+  const active = items.filter((g) => g.status === "active").length;
+  const paused = items.filter((g) => g.status === "paused").length;
+  const completed = items.filter((g) => g.status === "completed").length;
+  const recent = items
+    .slice()
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 5)
+    .map((g) => ({
+      id: g.id,
+      title: g.name,
+      meta:
+        g.status === "completed"
+          ? "Achieved"
+          : g.status === "paused"
+            ? `Paused · ${g.pausedRemainingDays ?? 0}d left`
+            : `Active · ${remainingDays(g.endDate, localDateKey(new Date()))}d left`,
+    }));
+  return { active, paused, completed, total: items.length, recent };
+}
+
 export function hasGuestGoals(): boolean {
   return readGoals("guest").length > 0;
 }

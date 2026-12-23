@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Info } from "lucide-react-native";
 import DailyTasksScreen from "./src/features/dailyTasks/screens/DailyTasksScreen";
+import RepeatScheduleSection from "./src/features/dailyTasks/components/RepeatScheduleSection";
+import { TaskRepeatRule } from "./src/features/dailyTasks/types/task";
 import CommonTasksScreen from "./src/features/commonTasks/screens/CommonTasksScreen";
 import GoalsScreen, { GoalComposerRequest } from "./src/features/countdownGoals/screens/GoalsScreen";
 import DiaryScreen from "./src/features/diary/screens/DiaryScreen";
@@ -52,8 +54,14 @@ function AppShell() {
 
   const [dailyComposer, setDailyComposer] = useState<{ isEditing: boolean } | null>(null);
   const [dailyDraft, setDailyDraft] = useState("");
+  const [dailyRepeatDraft, setDailyRepeatDraft] = useState<TaskRepeatRule>(() => {
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return { frequency: "none", startDate: key, endDate: key, weekdays: [] };
+  });
+  const [dailyRepeatError, setDailyRepeatError] = useState<string | null>(null);
   const dailyInputRef = useRef<TextInputInstance | null>(null);
-  const dailySaveRef = useRef<((title: string) => Promise<void>) | null>(null);
+  const dailySaveRef = useRef<((title: string, repeatRule: TaskRepeatRule | null) => Promise<void>) | null>(null);
   const wasDailyComposerOpen = useRef(false);
 
   const [goalComposer, setGoalComposer] = useState<{ mode: "goal" | "streaks"; streakGoal: StreakGoal | null } | null>(null);
@@ -118,6 +126,7 @@ function AppShell() {
     }
     if (wasDailyComposerOpen.current) {
       setDailyDraft("");
+      setDailyRepeatError(null);
       dailySaveRef.current = null;
       Keyboard.dismiss();
       wasDailyComposerOpen.current = false;
@@ -127,9 +136,21 @@ function AppShell() {
   const closeComposer = useCallback(() => setHomeComposerOpen(false), []);
   const closeDailyComposer = useCallback(() => setDailyComposer(null), []);
   const openDailyComposer = useCallback(
-    (initialTitle: string, isEditing: boolean, onSave: (title: string) => Promise<void>) => {
+    (
+      initialTitle: string,
+      isEditing: boolean,
+      initialDate: string,
+      initialRepeatRule: TaskRepeatRule | null,
+      onSave: (title: string, repeatRule: TaskRepeatRule | null) => Promise<void>,
+    ) => {
       dailySaveRef.current = onSave;
       setDailyDraft(initialTitle);
+      setDailyRepeatDraft(
+        initialRepeatRule
+          ? { ...initialRepeatRule, weekdays: [...initialRepeatRule.weekdays] }
+          : { frequency: "none", startDate: initialDate, endDate: initialDate, weekdays: [] },
+      );
+      setDailyRepeatError(null);
       setDailyComposer({ isEditing });
     },
     [],
@@ -199,10 +220,25 @@ function AppShell() {
     if (saved) closeComposer();
   };
 
+  const getDailyRepeatValidationError = (rule: TaskRepeatRule): string | null => {
+    if (rule.frequency === "none") return null;
+    if (rule.endDate < rule.startDate) return "End date cannot be earlier than start date.";
+    if (rule.frequency === "custom" && rule.weekdays.length === 0) {
+      return "Select at least one weekday.";
+    }
+    return null;
+  };
+
   const saveDailyTask = async () => {
     const title = dailyDraft.trim();
     if (!title || !dailySaveRef.current) return;
-    await dailySaveRef.current(title);
+    const repeatErr = getDailyRepeatValidationError(dailyRepeatDraft);
+    if (repeatErr) {
+      setDailyRepeatError(repeatErr);
+      return;
+    }
+    const ruleToSave = dailyRepeatDraft.frequency === "none" ? null : dailyRepeatDraft;
+    await dailySaveRef.current(title, ruleToSave);
     closeDailyComposer();
   };
 
@@ -293,24 +329,34 @@ function AppShell() {
         {dailyComposer && tab === "tasks" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
           <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
           <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
-            <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
-              <TextInput
-                ref={dailyInputRef}
-                autoFocus
-                className="min-h-[48px] flex-1 rounded-2xl px-4 py-3 text-[14px]"
-                style={{ backgroundColor: "#b9cabe", color: "#121212" }}
-                placeholder="Write a task..."
-                placeholderTextColor="#50605a"
-                value={dailyDraft}
-                onChangeText={setDailyDraft}
-                maxLength={160}
-                returnKeyType="done"
-                onSubmitEditing={() => void saveDailyTask()}
-                accessibilityLabel={dailyComposer.isEditing ? "Edit task" : "New task"}
+            <View className="rounded-t-[24px] px-5 pb-4 pt-3.5" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
+              <View className="flex-row items-center gap-2.5">
+                <TextInput
+                  ref={dailyInputRef}
+                  autoFocus
+                  className="min-h-[48px] flex-1 rounded-2xl px-4 py-3 text-[14px]"
+                  style={{ backgroundColor: "#b9cabe", color: "#121212" }}
+                  placeholder="Write a task..."
+                  placeholderTextColor="#50605a"
+                  value={dailyDraft}
+                  onChangeText={setDailyDraft}
+                  maxLength={160}
+                  returnKeyType="done"
+                  onSubmitEditing={() => void saveDailyTask()}
+                  accessibilityLabel={dailyComposer.isEditing ? "Edit task" : "New task"}
+                />
+                <Pressable onPress={() => void saveDailyTask()} disabled={!dailyDraft.trim()} accessibilityRole="button" accessibilityLabel="Save task" className="px-2 py-3 active:opacity-70">
+                  <Text className="text-[13px] font-bold" style={{ color: dailyDraft.trim() ? "#121212" : "#81938a" }}>Save</Text>
+                </Pressable>
+              </View>
+              <RepeatScheduleSection
+                value={dailyRepeatDraft}
+                onChange={(next) => {
+                  setDailyRepeatDraft(next);
+                  setDailyRepeatError(getDailyRepeatValidationError(next));
+                }}
+                validationError={dailyRepeatError}
               />
-              <Pressable onPress={() => void saveDailyTask()} disabled={!dailyDraft.trim()} accessibilityRole="button" accessibilityLabel="Save task" className="px-2 py-3 active:opacity-70">
-                <Text className="text-[13px] font-bold" style={{ color: dailyDraft.trim() ? "#121212" : "#81938a" }}>Save</Text>
-              </Pressable>
             </View>
           </KeyboardAvoidingView>
         </View> : null}

@@ -404,6 +404,48 @@ export async function updateAccountProfile(
   return { ok: true, data: nextSession };
 }
 
+export async function changeAccountPassword(
+  session: AuthSession,
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthResult<string>> {
+  if (!currentPassword) {
+    return { ok: false, error: "Enter your current password." };
+  }
+  const passwordError = validatePassword(newPassword);
+  if (passwordError) return { ok: false, error: passwordError };
+  if (currentPassword === newPassword) {
+    return { ok: false, error: "New password must be different from current password." };
+  }
+
+  if (isRemoteAuthConfigured) {
+    const res = await safeFetchJson<unknown>("/v1/auth/change-password", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.message ?? "Unable to update password." };
+    }
+    return { ok: true, data: "Password updated successfully." };
+  }
+
+  const emailKey = session.user.email.toLowerCase();
+  const record = localAccountsByEmail.get(emailKey);
+  if (!record || record.passwordDigest !== localDigest(currentPassword, record.salt)) {
+    return { ok: false, error: "Current password is incorrect." };
+  }
+
+  const nextSalt = makeRandomToken("salt");
+  localAccountsByEmail.set(emailKey, {
+    ...record,
+    salt: nextSalt,
+    passwordDigest: localDigest(newPassword, nextSalt),
+    user: { ...record.user, updatedAt: new Date().toISOString() },
+  });
+  return { ok: true, data: "Password updated for this session." };
+}
+
 export async function loadPreferencesForOwner(ownerId: string): Promise<UserPreferences> {
   const raw = await readSecureItem(storageKeys.preferencesForOwner(ownerId));
   if (!raw) return { ...DEFAULT_USER_PREFERENCES };

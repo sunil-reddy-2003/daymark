@@ -1,33 +1,33 @@
 import { useCallback, useMemo, useState } from "react";
-import { getCommonTasksCompletedCount } from "../../commonTasks/data/commonTasks";
-import { getDailyTasksCompletedCount } from "../../dailyTasks/data/dailyTasks";
-import { getCompletedGoalsCount } from "../../countdownGoals/data/goals";
-import { getBestStreakCount } from "../../countdownGoals/data/streaks";
-import { ActivityStats } from "../types/user";
+import { getCommonTasksActivitySummary } from "../../commonTasks/data/commonTasks";
+import { getDailyTasksActivitySummary } from "../../dailyTasks/data/dailyTasks";
+import { getGoalsActivitySummary } from "../../countdownGoals/data/goals";
+import { getStreaksActivitySummary } from "../../countdownGoals/data/streaks";
+import { DetailedActivityStats } from "../types/user";
 
-function readLiveStats(ownerId: string): ActivityStats {
+function readLiveDetailedStats(ownerId: string): DetailedActivityStats {
   return {
-    totalTasksCompleted:
-      getDailyTasksCompletedCount(ownerId) + getCommonTasksCompletedCount(ownerId),
-    currentStreak: getBestStreakCount(ownerId),
-    goalsAchieved: getCompletedGoalsCount(ownerId),
+    dailyTasks: getDailyTasksActivitySummary(ownerId),
+    commonTasks: getCommonTasksActivitySummary(ownerId),
+    goals: getGoalsActivitySummary(ownerId),
+    streaks: getStreaksActivitySummary(ownerId),
     // Diary persistence is not implemented yet (pending encryption design).
-    totalDiaryEntries: 0,
+    diary: { totalEntries: 0, recent: [] },
   };
 }
 
 export function useActivityStats(ownerId: string, refreshKey: number) {
   const [tick, setTick] = useState(0);
 
-  const stats = useMemo(() => {
+  const details = useMemo(() => {
     void refreshKey;
     void tick;
-    return readLiveStats(ownerId);
+    return readLiveDetailedStats(ownerId);
   }, [ownerId, refreshKey, tick]);
 
   const refresh = useCallback(() => {
     setTick((prev) => prev + 1);
   }, []);
 
-  return { stats, refresh };
+  return { details, refresh };
 }

@@ -20,6 +20,22 @@ export function getCommonTasksCompletedCount(ownerId = activeOwnerId): number {
   return readBucket(ownerId).filter((task) => task.completed).length;
 }
 
+export function getCommonTasksActivitySummary(ownerId = activeOwnerId) {
+  const items = readBucket(ownerId);
+  const completed = items.filter((t) => t.completed).length;
+  const pending = items.length - completed;
+  const recent = items
+    .slice()
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 5)
+    .map((t) => ({
+      id: t.id,
+      title: t.title,
+      meta: t.completed ? "Completed" : "Pending",
+    }));
+  return { completed, pending, total: items.length, recent };
+}
+
 export function hasGuestCommonTasks(): boolean {
   return readBucket("guest").length > 0;
 }

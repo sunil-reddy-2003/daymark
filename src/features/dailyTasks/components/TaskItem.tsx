@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { TextLayoutEvent } from "react-native";
 import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Check, Trash2 } from "lucide-react-native";
+import { Check, Repeat, Trash2 } from "lucide-react-native";
 import { Task } from "../types/task";
 
 interface StrikeLine {
@@ -125,6 +125,14 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
           <AnimatedStrikeBar key={index} line={line} progress={strikeProgress} />
         )) : null}
       </View>
+      {task.repeatSeriesId ? (
+        <View className="mt-0.5 flex-row items-center gap-1">
+          <Repeat size={11} color="#50605a" strokeWidth={2.2} />
+          <Text className="text-[10.5px] font-semibold" style={{ color: "#50605a" }}>
+            {task.repeatRule?.frequency === "custom" ? "Custom repeat" : "Repeats daily"}
+          </Text>
+        </View>
+      ) : null}
       {showCompletedDate && completedTimestamp ? <Text className="mt-0.5 text-[11px] font-medium" style={{ color: "#50605a" }}>Completed on {completedTimestamp}</Text> : null}
     </Pressable>
     <Pressable onPress={() => onDelete(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} hitSlop={8} className="ml-2 h-10 w-10 items-center justify-center rounded-xl active:opacity-70">
