@@ -2,7 +2,119 @@ import { localDateKey, shiftDateKey } from "../domain/dates";
 import { StreakGoal } from "../types/goal";
 
 // Temporary in-memory store partitioned by ownerId. Streak goals are discarded when the app process ends.
-const streaksByOwner = new Map<string, StreakGoal[]>();
+// TEMP preview streaks for Plant Garden visual inspection (remove once reviewed).
+// const TEMP_PREVIEW_STREAKS: StreakGoal[] = [
+//   {
+//     id: "temp-streak-1",
+//     name: "Hydrate",
+//     streak: 1,
+//     lastCheckInDate: localDateKey(new Date()),
+//     checkedInToday: true,
+//     createdAt: "2026-12-23T08:00:00.000Z",
+//     updatedAt: "2026-12-23T08:00:00.000Z",
+//   },
+//   {
+//     id: "temp-streak-2",
+//     name: "Read",
+//     streak: 6,
+//     lastCheckInDate: localDateKey(new Date()),
+//     checkedInToday: true,
+//     createdAt: "2026-12-17T08:00:00.000Z",
+//     updatedAt: "2026-12-23T08:00:00.000Z",
+//   },
+//   {
+//     id: "temp-streak-3",
+//     name: "Walk",
+//     streak: 22,
+//     lastCheckInDate: localDateKey(new Date()),
+//     checkedInToday: true,
+//     createdAt: "2026-12-01T08:00:00.000Z",
+//     updatedAt: "2026-12-23T08:00:00.000Z",
+//   },
+// ];
+const TEMP_PREVIEW_STREAKS: StreakGoal[] = [
+  {
+    id: "temp-streak-1",
+    name: "Hydrate",
+    streak: 1,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-12-23T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-2",
+    name: "Read",
+    streak: 6,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-12-17T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-3",
+    name: "Workout",
+    streak: 12,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-12-11T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-4",
+    name: "Meditate",
+    streak: 25,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-11-29T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-5",
+    name: "Code",
+    streak: 50,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-11-04T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-6",
+    name: "Journal",
+    streak: 3,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-12-21T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },
+  {
+    id: "temp-streak-7",
+    name: "Sleep Early",
+    streak: 18,
+    lastCheckInDate: localDateKey(new Date()),
+    checkedInToday: true,
+    createdAt: "2026-12-06T08:00:00.000Z",
+    updatedAt: "2026-12-23T08:00:00.000Z",
+  },{
+  id: "temp-streak-8",
+  name: "Exercise",
+  streak: 100,
+  lastCheckInDate: localDateKey(new Date()),
+  checkedInToday: true,
+  createdAt: "2026-09-15T08:00:00.000Z",
+  updatedAt: "2026-12-23T08:00:00.000Z",
+},
+{
+  id: "temp-streak-9",
+  name: "Discipline",
+  streak: 150,
+  lastCheckInDate: localDateKey(new Date()),
+  checkedInToday: true,
+  createdAt: "2026-08-04T08:00:00.000Z",
+  updatedAt: "2026-12-23T08:00:00.000Z",
+},
+];
+const streaksByOwner = new Map<string, StreakGoal[]>([["guest", TEMP_PREVIEW_STREAKS]]);
 let activeOwnerId = "guest";
 
 function readBucket(ownerId = activeOwnerId): StreakGoal[] {
@@ -26,6 +138,15 @@ export function getStreaksActivitySummary(ownerId = activeOwnerId) {
   const items = readBucket(ownerId);
   const bestStreak = items.reduce((max, g) => Math.max(max, g.streak), 0);
   const checkedInToday = items.filter((g) => g.lastCheckInDate === today).length;
+  const plants = items
+    .slice()
+    .sort((a, b) => b.streak - a.streak || a.createdAt.localeCompare(b.createdAt))
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      streak: g.streak,
+      checkedInToday: g.lastCheckInDate === today,
+    }));
   const recent = items
     .slice()
     .sort((a, b) => b.streak - a.streak || b.updatedAt.localeCompare(a.updatedAt))
@@ -40,6 +161,7 @@ export function getStreaksActivitySummary(ownerId = activeOwnerId) {
     checkedInToday,
     total: items.length,
     remainingToday: Math.max(0, items.length - checkedInToday),
+    plants,
     recent,
   };
 }

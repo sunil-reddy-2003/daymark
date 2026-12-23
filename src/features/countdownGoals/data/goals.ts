@@ -3,7 +3,35 @@ import { CountdownGoal } from "../types/goal";
 
 // Temporary in-memory store partitioned by ownerId. Goals and pause history are discarded when the app process ends.
 interface PausePeriod { id: string; goalId: string; startedAt: string; endedAt: string | null; }
-const goalsByOwner = new Map<string, CountdownGoal[]>();
+// TEMP preview goals for Mountain summit visual inspection (remove once reviewed).
+const TEMP_PREVIEW_GOALS: CountdownGoal[] = [
+  {
+    id: "temp-achieved-1",
+    name: "Java 100d",
+    startDate: "2026-09-01",
+    endDate: "2026-12-10",
+    status: "completed",
+    pausedRemainingDays: null,
+    pausedSince: null,
+    remainingDays: 0,
+    createdAt: "2026-09-01T08:00:00.000Z",
+    updatedAt: "2026-12-10T18:00:00.000Z",
+  },
+  {
+    id: "temp-achieved-2",
+    name: "Read 30d",
+    startDate: "2026-11-19",
+    endDate: "2026-12-19",
+    status: "completed",
+    pausedRemainingDays: null,
+    pausedSince: null,
+    remainingDays: 0,
+    createdAt: "2026-11-19T08:00:00.000Z",
+    updatedAt: "2026-12-19T18:00:00.000Z",
+  },
+];
+
+const goalsByOwner = new Map<string, CountdownGoal[]>([["guest", TEMP_PREVIEW_GOALS]]);
 const pausesByOwner = new Map<string, PausePeriod[]>();
 let activeOwnerId = "guest";
 
@@ -35,7 +63,16 @@ export function getGoalsActivitySummary(ownerId = activeOwnerId) {
   const items = readGoals(ownerId);
   const active = items.filter((g) => g.status === "active").length;
   const paused = items.filter((g) => g.status === "paused").length;
-  const completed = items.filter((g) => g.status === "completed").length;
+  const completedItems = items.filter((g) => g.status === "completed");
+  const achievedGoals = completedItems
+    .slice()
+    .sort((a, b) => a.endDate.localeCompare(b.endDate))
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      durationDays: Math.max(1, daysBetween(g.startDate, g.endDate)),
+      completedDate: g.endDate,
+    }));
   const recent = items
     .slice()
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -50,7 +87,7 @@ export function getGoalsActivitySummary(ownerId = activeOwnerId) {
             ? `Paused · ${g.pausedRemainingDays ?? 0}d left`
             : `Active · ${remainingDays(g.endDate, localDateKey(new Date()))}d left`,
     }));
-  return { active, paused, completed, total: items.length, recent };
+  return { active, paused, completed: completedItems.length, total: items.length, achievedGoals, recent };
 }
 
 export function hasGuestGoals(): boolean {

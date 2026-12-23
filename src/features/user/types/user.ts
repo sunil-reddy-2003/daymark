@@ -95,6 +95,7 @@ export interface DetailedActivityStats {
     paused: number;
     completed: number;
     total: number;
+    achievedGoals: { id: string; name: string; durationDays: number; completedDate: string }[];
     recent: ActivityRecentItem[];
   };
   streaks: {
@@ -102,6 +103,7 @@ export interface DetailedActivityStats {
     checkedInToday: number;
     remainingToday: number;
     total: number;
+    plants: { id: string; name: string; streak: number; checkedInToday: boolean }[];
     recent: ActivityRecentItem[];
   };
   diary: {

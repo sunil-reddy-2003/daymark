@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Svg, {
   Circle,
   Defs,
   Line,
   LinearGradient,
   Path,
+  Polygon,
   Polyline,
   Rect,
   Stop,
@@ -42,6 +43,22 @@ const FILTER_OPTIONS: { id: FilterMode; label: string; chartLabel: string }[] = 
   { id: "month", label: "This month", chartLabel: "Monthly histogram" },
   { id: "year", label: "This year", chartLabel: "Yearly trend" },
   { id: "custom", label: "Custom range", chartLabel: "Custom range trend" },
+];
+
+const GOALS_FILTER_OPTIONS: { id: Exclude<FilterMode, "day" | "week">; label: string }[] = [
+  { id: "month", label: "This month" },
+  { id: "year", label: "This year" },
+  { id: "custom", label: "Custom range" },
+];
+
+type StreakFilterMode = "all" | "0_50" | "50_100" | "100_150" | "custom";
+
+const STREAK_FILTER_OPTIONS: { id: StreakFilterMode; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "0_50", label: "0–50" },
+  { id: "50_100", label: "50–100" },
+  { id: "100_150", label: "100–150" },
+  { id: "custom", label: "Custom" },
 ];
 
 const COLOR_COMPLETED = "#2d2e2b";
@@ -131,9 +148,19 @@ export default function ActivityDetailView({
   onBack,
 }: ActivityDetailViewProps) {
   const isDailyTasks = category === "daily_tasks";
+  const isGoals = category === "goals";
+  const isStreaks = category === "streaks";
+  const hasFilter = isDailyTasks || isGoals || isStreaks;
   const todayKey = useMemo(() => toDateKey(new Date()), []);
-  const [filterMode, setFilterMode] = useState<FilterMode>("day");
+  const [filterMode, setFilterMode] = useState<FilterMode>(() => (isGoals ? "month" : "day"));
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [streakFilter, setStreakFilter] = useState<StreakFilterMode>("all");
+  const [streakMin, setStreakMin] = useState(0);
+  const [streakMax, setStreakMax] = useState(50);
+  const [streakCustomModalOpen, setStreakCustomModalOpen] = useState(false);
+  const [draftStreakMin, setDraftStreakMin] = useState("0");
+  const [draftStreakMax, setDraftStreakMax] = useState("50");
+  const [streakCustomError, setStreakCustomError] = useState<string | null>(null);
   const [customStart, setCustomStart] = useState(todayKey);
   const [customEnd, setCustomEnd] = useState(todayKey);
   const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -167,8 +194,67 @@ export default function ActivityDetailView({
     );
   }, [activeRange.endDate, activeRange.startDate, filterMode, isDailyTasks, ownerId]);
 
+  const activeFilterOptions = isGoals ? GOALS_FILTER_OPTIONS : FILTER_OPTIONS;
   const currentFilterMeta =
     FILTER_OPTIONS.find((opt) => opt.id === filterMode) ?? FILTER_OPTIONS[0];
+
+  const filteredAchievedGoals = useMemo(() => {
+    if (!isGoals) return [];
+    return details.goals.achievedGoals.filter(
+      (g) => g.completedDate >= activeRange.startDate && g.completedDate <= activeRange.endDate,
+    );
+  }, [activeRange.endDate, activeRange.startDate, details.goals.achievedGoals, isGoals]);
+
+  const filteredStreakPlants = useMemo(() => {
+    if (!isStreaks) return [];
+    return details.streaks.plants.filter((p) => {
+      if (streakFilter === "all") return true;
+      if (streakFilter === "0_50") return p.streak >= 0 && p.streak <= 50;
+      if (streakFilter === "50_100") return p.streak >= 50 && p.streak <= 100;
+      if (streakFilter === "100_150") return p.streak >= 100 && p.streak <= 150;
+      return p.streak >= streakMin && p.streak <= streakMax;
+    });
+  }, [details.streaks.plants, isStreaks, streakFilter, streakMax, streakMin]);
+
+  const streakFilterLabel = useMemo(() => {
+    if (streakFilter === "custom") return `${streakMin}–${streakMax}`;
+    return STREAK_FILTER_OPTIONS.find((opt) => opt.id === streakFilter)?.label ?? "All";
+  }, [streakFilter, streakMax, streakMin]);
+
+  const handleSelectStreakFilter = (mode: StreakFilterMode) => {
+    setFilterMenuOpen(false);
+    if (mode === "custom") {
+      setDraftStreakMin(String(streakMin));
+      setDraftStreakMax(String(streakMax));
+      setStreakCustomError(null);
+      setStreakCustomModalOpen(true);
+      return;
+    }
+    setStreakFilter(mode);
+  };
+
+  const applyCustomStreakRange = () => {
+    const minVal = Number(draftStreakMin);
+    const maxVal = Number(draftStreakMax);
+    if (
+      draftStreakMin.trim() === "" ||
+      draftStreakMax.trim() === "" ||
+      Number.isNaN(minVal) ||
+      Number.isNaN(maxVal) ||
+      minVal < 0
+    ) {
+      setStreakCustomError("Enter valid non-negative numbers.");
+      return;
+    }
+    if (maxVal < minVal) {
+      setStreakCustomError("Max days cannot be less than min days.");
+      return;
+    }
+    setStreakMin(Math.floor(minVal));
+    setStreakMax(Math.floor(maxVal));
+    setStreakFilter("custom");
+    setStreakCustomModalOpen(false);
+  };
 
   const handleSelectFilter = (mode: FilterMode) => {
     setFilterMenuOpen(false);
@@ -259,12 +345,12 @@ export default function ActivityDetailView({
     case "goals": {
       const g = details.goals;
       title = "Goals";
-      heroValue = String(g.completed);
-      heroSubtitle = "achieved";
+      heroValue = String(filteredAchievedGoals.length);
+      heroSubtitle = activeRange.label;
       tiles = [
         { label: "Active", value: String(g.active) },
         { label: "Paused", value: String(g.paused) },
-        { label: "Achieved", value: String(g.completed) },
+        { label: "Achieved", value: String(filteredAchievedGoals.length) },
         { label: "Total goals", value: String(g.total) },
       ];
       recent = g.recent;
@@ -273,18 +359,20 @@ export default function ActivityDetailView({
       break;
     }
     case "streaks": {
-      const st = details.streaks;
+      const filteredBest = filteredStreakPlants.reduce((max, p) => Math.max(max, p.streak), 0);
+      const filteredCheckedIn = filteredStreakPlants.filter((p) => p.checkedInToday).length;
+      const filteredRemaining = Math.max(0, filteredStreakPlants.length - filteredCheckedIn);
       title = "Streaks";
-      heroValue = `${st.bestStreak}d`;
-      heroSubtitle = "best streak";
+      heroValue = `${filteredBest}d`;
+      heroSubtitle = streakFilter === "all" ? "best streak" : `best in ${streakFilterLabel}d`;
       tiles = [
-        { label: "Checked in today", value: String(st.checkedInToday) },
-        { label: "Remaining today", value: String(st.remainingToday) },
-        { label: "Total habits", value: String(st.total) },
-        { label: "Best streak", value: `${st.bestStreak}d` },
+        { label: "Checked in today", value: String(filteredCheckedIn) },
+        { label: "Remaining today", value: String(filteredRemaining) },
+        { label: "Total habits", value: String(filteredStreakPlants.length) },
+        { label: "Best streak", value: `${filteredBest}d` },
       ];
-      recent = st.recent;
-      emptyRecent = "No streaks yet.";
+      recent = details.streaks.recent;
+      emptyRecent = "No streaks in this range.";
       Icon = Flame;
       break;
     }
@@ -336,7 +424,7 @@ export default function ActivityDetailView({
               {heroSubtitle}
             </Text>
           </View>
-          {isDailyTasks ? (
+          {hasFilter ? (
             <Pressable
               onPress={() => setFilterMenuOpen(true)}
               accessibilityRole="button"
@@ -349,7 +437,7 @@ export default function ActivityDetailView({
               }}
             >
               <Text className="text-[12px] font-bold" style={{ color: "#ebf1ed" }}>
-                {currentFilterMeta.label}
+                {isStreaks ? streakFilterLabel : currentFilterMeta.label}
               </Text>
               <ChevronDown size={14} color="#b9cabe" strokeWidth={2.4} />
             </Pressable>
@@ -397,6 +485,20 @@ export default function ActivityDetailView({
               }
               totalLabel="Total tasks"
             />
+          </View>
+        ) : category === "goals" ? (
+          <View className="mt-4">
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+              Mountain summits reached
+            </Text>
+            <GoalMountainSummitChart achievedGoals={filteredAchievedGoals} />
+          </View>
+        ) : category === "streaks" ? (
+          <View className="mt-4">
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+              Streak garden
+            </Text>
+            <StreakPlantGardenChart plants={filteredStreakPlants} />
           </View>
         ) : null}
       </View>
@@ -494,42 +596,167 @@ export default function ActivityDetailView({
             style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
           >
             <Text className="mb-2 text-[16px] font-extrabold" style={{ color: "#121212" }}>
-              Time period
+              {isStreaks ? "Streak range (days)" : "Time period"}
             </Text>
-            {FILTER_OPTIONS.map((option, idx) => {
-              const selected = filterMode === option.id;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => handleSelectFilter(option.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  className="flex-row items-center gap-3 py-3 active:opacity-75"
-                  style={{
-                    borderBottomWidth: idx === FILTER_OPTIONS.length - 1 ? 0 : 1,
-                    borderBottomColor: "rgba(129, 147, 138, 0.3)",
-                  }}
-                >
-                  <View
-                    className="h-5 w-5 items-center justify-center rounded-full border-2"
-                    style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
-                  >
-                    {selected ? (
+            {isStreaks
+              ? STREAK_FILTER_OPTIONS.map((option, idx) => {
+                  const selected = streakFilter === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => handleSelectStreakFilter(option.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      className="flex-row items-center gap-3 py-3 active:opacity-75"
+                      style={{
+                        borderBottomWidth: idx === STREAK_FILTER_OPTIONS.length - 1 ? 0 : 1,
+                        borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                      }}
+                    >
                       <View
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: "#2d2e2b" }}
-                      />
-                    ) : null}
-                  </View>
-                  <Text
-                    className={`text-[14px] ${selected ? "font-extrabold" : "font-semibold"}`}
-                    style={{ color: "#121212" }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                        className="h-5 w-5 items-center justify-center rounded-full border-2"
+                        style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
+                      >
+                        {selected ? (
+                          <View
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: "#2d2e2b" }}
+                          />
+                        ) : null}
+                      </View>
+                      <Text
+                        className={`text-[14px] ${selected ? "font-extrabold" : "font-semibold"}`}
+                        style={{ color: "#121212" }}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })
+              : activeFilterOptions.map((option, idx) => {
+                  const selected = filterMode === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => handleSelectFilter(option.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      className="flex-row items-center gap-3 py-3 active:opacity-75"
+                      style={{
+                        borderBottomWidth: idx === activeFilterOptions.length - 1 ? 0 : 1,
+                        borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                      }}
+                    >
+                      <View
+                        className="h-5 w-5 items-center justify-center rounded-full border-2"
+                        style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
+                      >
+                        {selected ? (
+                          <View
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: "#2d2e2b" }}
+                          />
+                        ) : null}
+                      </View>
+                      <Text
+                        className={`text-[14px] ${selected ? "font-extrabold" : "font-semibold"}`}
+                        style={{ color: "#121212" }}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Custom Streak Day Range Modal */}
+      <Modal
+        visible={streakCustomModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStreakCustomModalOpen(false)}
+      >
+        <View
+          className="flex-1 items-center justify-center px-6"
+          style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}
+        >
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setStreakCustomModalOpen(false)}
+          />
+          <View
+            className="w-full max-w-[320px] rounded-[24px] p-5"
+            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+          >
+            <Text className="mb-3 text-[16px] font-extrabold" style={{ color: "#121212" }}>
+              Custom streak range
+            </Text>
+            <View className="flex-row gap-2.5">
+              <View className="flex-1">
+                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: COLOR_LABEL }}>
+                  Min days
+                </Text>
+                <TextInput
+                  value={draftStreakMin}
+                  onChangeText={(v) => {
+                    setDraftStreakMin(v.replace(/[^0-9]/g, ""));
+                    setStreakCustomError(null);
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={5}
+                  placeholder="0"
+                  placeholderTextColor="#50605a"
+                  className="min-h-[44px] rounded-xl px-3 text-[14px] font-bold"
+                  style={{
+                    backgroundColor: "#b9cabe",
+                    borderWidth: 1,
+                    borderColor: "#81938a",
+                    color: "#121212",
+                  }}
+                />
+              </View>
+              <View className="flex-1">
+                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: COLOR_LABEL }}>
+                  Max days
+                </Text>
+                <TextInput
+                  value={draftStreakMax}
+                  onChangeText={(v) => {
+                    setDraftStreakMax(v.replace(/[^0-9]/g, ""));
+                    setStreakCustomError(null);
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={5}
+                  placeholder="50"
+                  placeholderTextColor="#50605a"
+                  className="min-h-[44px] rounded-xl px-3 text-[14px] font-bold"
+                  style={{
+                    backgroundColor: "#b9cabe",
+                    borderWidth: 1,
+                    borderColor: "#81938a",
+                    color: "#121212",
+                  }}
+                />
+              </View>
+            </View>
+            {streakCustomError ? (
+              <Text className="mt-2 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+                {streakCustomError}
+              </Text>
+            ) : null}
+            <View className="mt-4 flex-row justify-end">
+              <Pressable
+                onPress={applyCustomStreakRange}
+                className="rounded-xl px-5 py-2.5 active:opacity-85"
+                style={{ backgroundColor: "#2d2e2b" }}
+              >
+                <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+                  Apply
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1161,6 +1388,443 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
         ))}
       </Svg>
       <ChartLegend />
+    </View>
+  );
+}
+
+/** Goals Mountain Summit visualization — peak height scales directly with duration in days */
+function GoalMountainSummitChart({
+  achievedGoals,
+}: {
+  achievedGoals: { id: string; name: string; durationDays: number; completedDate: string }[];
+}) {
+  const isScrollable = achievedGoals.length > 4;
+  const width = isScrollable ? Math.max(360, achievedGoals.length * 88) : 320;
+  const height = 192;
+  const baseY = 172;
+  const minPeakH = 48;
+  const maxPeakH = 128;
+
+  const peaks = useMemo(() => {
+    const count = achievedGoals.length;
+    if (count === 0) return [];
+    const maxDays = Math.max(1, ...achievedGoals.map((g) => g.durationDays));
+    const minX = 56;
+    const maxX = width - 56;
+    return achievedGoals.map((goal, idx) => {
+      const x = count === 1 ? width / 2 : minX + ((maxX - minX) / (count - 1)) * idx;
+      const ratio = goal.durationDays / maxDays;
+      const peakH = minPeakH + ratio * (maxPeakH - minPeakH);
+      const y = baseY - peakH;
+      const labelOnLeft = !isScrollable && x > width * 0.62;
+      return {
+        id: goal.id,
+        name: goal.name,
+        durationDays: goal.durationDays,
+        x,
+        y,
+        labelOnLeft,
+        span: Math.max(38, Math.min(72, 42 + ratio * 28)),
+      };
+    });
+  }, [achievedGoals, isScrollable, width]);
+
+  const svgNode = (
+    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Defs>
+        <LinearGradient id="daymark-sky-mist" x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0%" stopColor="#ebf1ed" stopOpacity={0.95} />
+          <Stop offset="100%" stopColor="#b9cabe" stopOpacity={0.45} />
+        </LinearGradient>
+        <LinearGradient id="daymark-ridge-front" x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0%" stopColor="#2d2e2b" stopOpacity={0.92} />
+          <Stop offset="100%" stopColor="#50605a" stopOpacity={0.78} />
+        </LinearGradient>
+      </Defs>
+
+      {/* Soft sky gradient backdrop */}
+      <Rect x={0} y={0} width={width} height={height} fill="url(#daymark-sky-mist)" />
+
+      {/* Distant background misty ridge */}
+      <Path
+        d={`M 0,${baseY} L 0,130 L ${width * 0.22},88 L ${width * 0.44},122 L ${width * 0.66},76 L ${width * 0.86},112 L ${width},90 L ${width},${baseY} Z`}
+        fill="rgba(129, 147, 138, 0.28)"
+      />
+
+      {/* Mid-distance ridge */}
+      <Path
+        d={`M 0,${baseY} L 0,144 L ${width * 0.17},108 L ${width * 0.36},136 L ${width * 0.58},98 L ${width * 0.78},132 L ${width},108 L ${width},${baseY} Z`}
+        fill="rgba(80, 96, 90, 0.24)"
+      />
+
+      {/* Achieved goal summit peaks & flags scaled by duration */}
+      {peaks.map((peak, idx) => (
+        <React.Fragment key={peak.id}>
+          <Polygon
+            points={`${peak.x - peak.span},${baseY} ${peak.x},${peak.y} ${peak.x + peak.span},${baseY}`}
+            fill="url(#daymark-ridge-front)"
+          />
+          <Polygon
+            points={`${peak.x},${peak.y} ${peak.x - peak.span * 0.26},${peak.y + (baseY - peak.y) * 0.26} ${peak.x},${peak.y + (baseY - peak.y) * 0.22}`}
+            fill="rgba(235, 241, 237, 0.38)"
+          />
+
+          {/* Flagpole */}
+          <Line
+            x1={peak.x}
+            y1={peak.y}
+            x2={peak.x}
+            y2={peak.y - 24}
+            stroke="#121212"
+            strokeWidth={1.6}
+          />
+          {/* Pennant flag */}
+          <Polygon
+            points={
+              peak.labelOnLeft
+                ? `${peak.x},${peak.y - 24} ${peak.x - 13},${peak.y - 19} ${peak.x},${peak.y - 14}`
+                : `${peak.x},${peak.y - 24} ${peak.x + 13},${peak.y - 19} ${peak.x},${peak.y - 14}`
+            }
+            fill={idx % 2 === 0 ? "#2d2e2b" : "#50605a"}
+            stroke="#ebf1ed"
+            strokeWidth={0.7}
+          />
+
+          {/* Goal name beside the flag */}
+          <SvgText
+            x={peak.labelOnLeft ? peak.x - 16 : peak.x + 16}
+            y={peak.y - 17}
+            fontSize={9.5}
+            fontWeight="800"
+            fill="#121212"
+            textAnchor={peak.labelOnLeft ? "end" : "start"}
+          >
+            {peak.name}
+          </SvgText>
+          {/* Duration in days directly below the name */}
+          <SvgText
+            x={peak.labelOnLeft ? peak.x - 16 : peak.x + 16}
+            y={peak.y - 6}
+            fontSize={8.5}
+            fontWeight="700"
+            fill={COLOR_LABEL}
+            textAnchor={peak.labelOnLeft ? "end" : "start"}
+          >
+            {`${peak.durationDays}d`}
+          </SvgText>
+        </React.Fragment>
+      ))}
+
+      {/* Base horizon ground line */}
+      <Line x1={0} y1={baseY} x2={width} y2={baseY} stroke="#50605a" strokeWidth={1.2} />
+    </Svg>
+  );
+
+  return (
+    <View>
+      <View
+        className="overflow-hidden rounded-2xl"
+        style={{
+          backgroundColor: "rgba(185, 202, 190, 0.25)",
+          borderWidth: 1,
+          borderColor: "rgba(129, 147, 138, 0.35)",
+        }}
+      >
+        {isScrollable ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {svgNode}
+          </ScrollView>
+        ) : (
+          svgNode
+        )}
+      </View>
+
+      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: COLOR_LABEL }}>
+        {achievedGoals.length === 0
+          ? "No goals achieved in this period."
+          : `${achievedGoals.length} summit${achievedGoals.length === 1 ? "" : "s"} reached · height reflects duration`}
+      </Text>
+    </View>
+  );
+}
+
+const TREE_THRESHOLD = 20;
+
+interface BranchSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  strokeWidth: number;
+}
+
+/** Streaks Plant Garden visualization — grows organically from seed -> plant -> branching tree with no +N cap label */
+function StreakPlantGardenChart({
+  plants,
+}: {
+  plants: { id: string; name: string; streak: number; checkedInToday: boolean }[];
+}) {
+  const isScrollable = plants.length > 3;
+  const width = isScrollable ? Math.max(340, plants.length * 112) : 320;
+  const height = 228;
+  const soilY = 182;
+  const minStemH = 22;
+  const maxPlantH = 92;
+
+  const plantNodes = useMemo(() => {
+    const count = plants.length;
+    if (count === 0) return [];
+    const minX = count === 1 ? width / 2 : 58;
+    const maxX = count === 1 ? width / 2 : width - 58;
+    const maxTreeStreak = Math.max(
+      TREE_THRESHOLD + 1,
+      ...plants.map((p) => p.streak),
+    );
+
+    return plants.map((plant, idx) => {
+      const x = count === 1 ? width / 2 : minX + ((maxX - minX) / (count - 1)) * idx;
+      const isTree = plant.streak >= TREE_THRESHOLD;
+      // Smooth growth factor [0..1] for trees so higher streaks visibly grow taller, thicker, and fuller
+      const treeGrowth = isTree
+        ? Math.min(
+            1,
+            Math.log1p(plant.streak - TREE_THRESHOLD) /
+              Math.log1p(Math.max(40, maxTreeStreak - TREE_THRESHOLD)),
+          )
+        : 0;
+
+      const trunkWidth = isTree ? 4.2 + treeGrowth * 3.0 : 2.2;
+      const stemH =
+        plant.streak === 0
+          ? 0
+          : isTree
+            ? 92 + treeGrowth * 46
+            : Math.min(maxPlantH, minStemH + (plant.streak - 1) * 4.2);
+      const topY = soilY - stemH;
+
+      const branches: BranchSegment[] = [];
+      const leaves: { cx: number; cy: number; angle: number; scale: number }[] = [];
+
+      if (isTree) {
+        const reach = 24 + treeGrowth * 18;
+        const forkLowerY = soilY - stemH * 0.42;
+        const forkMidY = soilY - stemH * 0.62;
+        const forkUpperY = soilY - stemH * 0.8;
+
+        const limbSpecs: BranchSegment[] = [
+          // Lower wide branches
+          { x1: x, y1: forkLowerY, x2: x - reach, y2: forkLowerY - (18 + treeGrowth * 10), strokeWidth: 2.5 + treeGrowth * 1.1 },
+          { x1: x, y1: forkLowerY, x2: x + reach, y2: forkLowerY - (18 + treeGrowth * 10), strokeWidth: 2.5 + treeGrowth * 1.1 },
+          // Upper branches
+          { x1: x, y1: forkUpperY, x2: x - reach * 0.72, y2: forkUpperY - (16 + treeGrowth * 10), strokeWidth: 1.9 + treeGrowth * 0.8 },
+          { x1: x, y1: forkUpperY, x2: x + reach * 0.72, y2: forkUpperY - (16 + treeGrowth * 10), strokeWidth: 1.9 + treeGrowth * 0.8 },
+        ];
+
+        // Extra mid-tier branches appear organically as the tree matures
+        if (plant.streak >= 30) {
+          limbSpecs.push(
+            { x1: x, y1: forkMidY, x2: x - reach * 0.92, y2: forkMidY - (14 + treeGrowth * 8), strokeWidth: 2.1 + treeGrowth * 0.7 },
+            { x1: x, y1: forkMidY, x2: x + reach * 0.92, y2: forkMidY - (14 + treeGrowth * 8), strokeWidth: 2.1 + treeGrowth * 0.7 },
+          );
+        }
+
+        branches.push(...limbSpecs);
+
+        const leafScaleBase = 0.56 + treeGrowth * 0.22;
+        const anchors: { cx: number; cy: number; angle: number; scale: number }[] = [
+          { cx: x, cy: topY, angle: 0, scale: leafScaleBase + 0.14 },
+          { cx: x - 6, cy: topY + 6, angle: -44, scale: leafScaleBase + 0.08 },
+          { cx: x + 6, cy: topY + 6, angle: 44, scale: leafScaleBase + 0.08 },
+          { cx: x - 4, cy: forkUpperY - 10, angle: -24, scale: leafScaleBase },
+          { cx: x + 4, cy: forkUpperY - 10, angle: 24, scale: leafScaleBase },
+        ];
+
+        const steps = [1.0, 0.82, 0.64, 0.46, 0.28];
+        limbSpecs.forEach((b, bIdx) => {
+          const sideSign = bIdx % 2 === 0 ? -1 : 1;
+          steps.forEach((t, sIdx) => {
+            const lx = b.x1 + (b.x2 - b.x1) * t;
+            const ly = b.y1 + (b.y2 - b.y1) * t;
+            anchors.push({
+              cx: lx,
+              cy: ly,
+              angle: sideSign * (sIdx % 2 === 0 ? 38 : 66),
+              scale: leafScaleBase + (sIdx % 2) * 0.09,
+            });
+            anchors.push({
+              cx: lx,
+              cy: ly - 3,
+              angle: sideSign * 14,
+              scale: leafScaleBase * 0.92,
+            });
+          });
+        });
+
+        // Fill leaves gradually with tree size instead of displaying a +N counter
+        const targetLeaves = Math.min(anchors.length, plant.streak);
+        for (let i = 0; i < targetLeaves; i += 1) {
+          leaves.push(anchors[i]);
+        }
+      } else if (plant.streak === 1) {
+        leaves.push({ cx: x, cy: topY, angle: -24, scale: 1 });
+      } else if (plant.streak > 1) {
+        leaves.push({ cx: x, cy: topY, angle: 0, scale: 0.92 });
+        const sideLeaves = plant.streak - 1;
+        const usableSpan = Math.max(12, stemH - 12);
+        for (let i = 0; i < sideLeaves; i += 1) {
+          const isRight = i % 2 === 0;
+          const t = sideLeaves === 1 ? 0.5 : i / (sideLeaves - 1);
+          const ly = topY + 10 + t * usableSpan;
+          const baseAngle = isRight ? 52 : -52;
+          const scale = Math.max(0.68, Math.min(1.0, 0.78 + t * 0.22));
+          leaves.push({
+            cx: x,
+            cy: ly,
+            angle: baseAngle,
+            scale,
+          });
+        }
+      }
+
+      return { ...plant, x, isTree, treeGrowth, trunkWidth, stemH, topY, branches, leaves };
+    });
+  }, [plants, width]);
+
+  const svgNode = (
+    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Defs>
+        <LinearGradient id="daymark-garden-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+          <Stop offset="0%" stopColor="#ebf1ed" stopOpacity={0.95} />
+          <Stop offset="100%" stopColor="#b9cabe" stopOpacity={0.45} />
+        </LinearGradient>
+      </Defs>
+
+      <Rect x={0} y={0} width={width} height={height} fill="url(#daymark-garden-bg)" />
+
+      {/* Ground strip */}
+      <Rect x={0} y={soilY} width={width} height={height - soilY} fill="rgba(129, 147, 138, 0.22)" />
+      <Line x1={0} y1={soilY} x2={width} y2={soilY} stroke="#50605a" strokeWidth={1.3} />
+
+      {plantNodes.map((plant) => {
+        const stemColor = plant.checkedInToday ? "#2d2e2b" : "#50605a";
+        const leafFill = plant.checkedInToday ? "#2d2e2b" : "#81938a";
+        const leafHighlight = plant.checkedInToday ? "#b9cabe" : "#ebf1ed";
+        const moundHalfW = plant.isTree ? 20 + plant.treeGrowth * 10 : 16;
+
+        return (
+          <React.Fragment key={plant.id}>
+            {/* Small soil mound scaling gently with tree maturity */}
+            <Path
+              d={`M ${plant.x - moundHalfW},${soilY} Q ${plant.x},${soilY - (plant.isTree ? 9 : 7)} ${plant.x + moundHalfW},${soilY} Z`}
+              fill="#50605a"
+              opacity={0.78}
+            />
+
+            {plant.streak === 0 ? (
+              <Circle cx={plant.x} cy={soilY - 4} r={3.5} fill="#2d2e2b" />
+            ) : (
+              <>
+                {/* Main trunk / stem */}
+                <Line
+                  x1={plant.x}
+                  y1={soilY - 4}
+                  x2={plant.x}
+                  y2={plant.topY}
+                  stroke={stemColor}
+                  strokeWidth={plant.trunkWidth}
+                  strokeLinecap="round"
+                />
+
+                {/* Branches (unlocked at 20+ leaves; mid tier at 30+) */}
+                {plant.branches.map((b, bIdx) => (
+                  <Line
+                    key={`${plant.id}-branch-${bIdx}`}
+                    x1={b.x1}
+                    y1={b.y1}
+                    x2={b.x2}
+                    y2={b.y2}
+                    stroke={stemColor}
+                    strokeWidth={b.strokeWidth}
+                    strokeLinecap="round"
+                  />
+                ))}
+
+                {/* Leaves */}
+                {plant.leaves.map((leaf, lIdx) => (
+                  <React.Fragment key={`${plant.id}-leaf-${lIdx}`}>
+                    <Path
+                      d="M 0,0 C -6,-5 -8,-15 0,-21 C 8,-15 6,-5 0,0 Z"
+                      fill={lIdx % 2 === 0 ? leafFill : plant.checkedInToday ? "#50605a" : "#96a89f"}
+                      stroke="#ebf1ed"
+                      strokeWidth={0.6}
+                      transform={`translate(${leaf.cx} ${leaf.cy}) rotate(${leaf.angle}) scale(${leaf.scale})`}
+                    />
+                    <Line
+                      x1={0}
+                      y1={-2}
+                      x2={0}
+                      y2={-16}
+                      stroke={leafHighlight}
+                      strokeWidth={0.7}
+                      opacity={0.65}
+                      transform={`translate(${leaf.cx} ${leaf.cy}) rotate(${leaf.angle}) scale(${leaf.scale})`}
+                    />
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+
+            {/* Habit name & leaf count */}
+            <SvgText
+              x={plant.x}
+              y={soilY + 18}
+              fontSize={10}
+              fontWeight="800"
+              fill="#121212"
+              textAnchor="middle"
+            >
+              {plant.name}
+            </SvgText>
+            <SvgText
+              x={plant.x}
+              y={soilY + 31}
+              fontSize={8.8}
+              fontWeight="600"
+              fill={COLOR_LABEL}
+              textAnchor="middle"
+            >
+              {`${plant.streak} ${plant.streak === 1 ? "leaf" : "leaves"}${plant.isTree ? " · tree" : ""}`}
+            </SvgText>
+          </React.Fragment>
+        );
+      })}
+    </Svg>
+  );
+
+  return (
+    <View>
+      <View
+        className="overflow-hidden rounded-2xl"
+        style={{
+          backgroundColor: "rgba(185, 202, 190, 0.25)",
+          borderWidth: 1,
+          borderColor: "rgba(129, 147, 138, 0.35)",
+        }}
+      >
+        {isScrollable ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {svgNode}
+          </ScrollView>
+        ) : (
+          svgNode
+        )}
+      </View>
+
+      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: COLOR_LABEL }}>
+        {plants.length === 0
+          ? "Create a streak to plant your first seed."
+          : "1 leaf = 1 day · grows taller with branches from 20+ days"}
+      </Text>
     </View>
   );
 }
