@@ -13,10 +13,11 @@ interface CompletedHeaderBarProps {
   count: number;
   expanded: boolean;
   onPress: () => void;
+  label?: string;
   className?: string;
 }
 
-function CompletedHeaderBar({ count, expanded, onPress, className = "" }: CompletedHeaderBarProps) {
+function CompletedHeaderBar({ count, expanded, onPress, label = "Completed", className = "" }: CompletedHeaderBarProps) {
   const spread = useSharedValue(0);
   const pulseOpacity = useSharedValue(0);
   const [rippleKey, setRippleKey] = useState(0);
@@ -67,7 +68,7 @@ function CompletedHeaderBar({ count, expanded, onPress, className = "" }: Comple
         ]}
       />
       <Text className="text-[15px] font-extrabold" style={{ color: "#121212" }}>
-        Completed ({count})
+        {label} ({count})
       </Text>
       {expanded ? (
         <ChevronUp size={20} color="#50605a" strokeWidth={2.2} />

@@ -238,15 +238,14 @@ export default function SharedActivityOverlay({
               top: 15,
               width: 28,
               height: 28,
-              borderRadius: 14,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: "rgba(185, 202, 190, 0.72)",
+              backgroundColor: "transparent",
             },
             arrowStyle,
           ]}
         >
-          <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+          <ArrowUpRight size={16} color="#121212" strokeWidth={2.8} />
         </Animated.View>
 
         {/* Same layout as ActivityCard, so nothing moves on tap or on landing */}

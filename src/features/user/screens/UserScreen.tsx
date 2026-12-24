@@ -11,6 +11,7 @@ import {
   Undo2,
   UserRoundPen,
 } from "lucide-react-native";
+import LottieView from "lottie-react-native";
 import { useAuth } from "../context/AuthContext";
 import { useActivityStats } from "../hooks/useActivityStats";
 import { ActivityCategory, UserRoute } from "../types/user";
@@ -31,6 +32,7 @@ import {
   CARD_TITLE,
   WIDE_SUBTITLE_WIDTH,
 } from "../components/sharedText";
+
 interface UserScreenProps {
   active?: boolean;
   statsRefreshKey?: number;
@@ -45,6 +47,8 @@ type CardData = {
   subtitle: string;
   fullWidth?: boolean;
 };
+
+const ARROW_ANIMATION = require("../../../../assets/arrow-up-right.json");
 
 type ViewNode = ComponentRef<typeof View>;
 type TextNode = ComponentRef<typeof Text>;
@@ -81,6 +85,9 @@ export default function UserScreen({
   const [route, setRoute] = useState<UserRoute>("main");
   const [activeSnapshot, setActiveSnapshot] = useState<SharedCardSnapshot | null>(null);
   const [overlayClosing, setOverlayClosing] = useState(false);
+  // the card whose arrow should animate after its detail view has minimized
+  const [landedCategory, setLandedCategory] = useState<ActivityCategory | null>(null);
+  const openedCategoryRef = useRef<ActivityCategory | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 390, height: 800 });
   const containerRef = useRef<ComponentRef<typeof View> | null>(null);
   const cardRefs = useRef<Partial<Record<ActivityCategory, ComponentRef<typeof View> | null>>>({});
@@ -103,6 +110,7 @@ export default function UserScreen({
   const finishCloseActivityOverlay = useCallback(() => {
     setActiveSnapshot(null);
     setOverlayClosing(false);
+    setLandedCategory(openedCategoryRef.current);
   }, []);
 
   useEffect(() => {
@@ -147,6 +155,8 @@ export default function UserScreen({
           x: box.x - origin.x,
           y: box.y - origin.y,
         }));
+        openedCategoryRef.current = card.category;
+        setLandedCategory(null);
         setOverlayClosing(false);
         setActiveSnapshot({ ...card, rect, titleRect, numberRect, subtitleRect });
       },
@@ -262,6 +272,8 @@ export default function UserScreen({
       hideContent={activeSnapshot?.category === card.category}
       onRegisterRef={(node) => { cardRefs.current[card.category] = node; }}
       onPress={openActivityDetail}
+      playArrow={landedCategory === card.category}
+      onArrowDone={() => setLandedCategory(null)}
     />
   );
 
@@ -470,11 +482,15 @@ function ActivityCard({
   hideContent = false,
   onRegisterRef,
   onPress,
+  playArrow,
+  onArrowDone,
 }: {
   card: CardData;
   hideContent?: boolean;
   onRegisterRef: (node: ComponentRef<typeof View> | null) => void;
   onPress: (card: CardData, texts: CardTextNodes) => void;
+  playArrow: boolean;
+  onArrowDone: () => void;
 }) {
   const titleRef = useRef<TextNode>(null);
   const numberRef = useRef<TextNode>(null);
@@ -492,7 +508,7 @@ function ActivityCard({
         }
         accessibilityRole="button"
         accessibilityLabel={`${card.title}: ${card.value}, view details`}
-        className="relative rounded-[22px] active:opacity-80"
+        className="relative rounded-[22px]"
         style={{
           ...FROSTED_CARD_STYLE,
           padding: 16,
@@ -509,14 +525,24 @@ function ActivityCard({
             top: 14,
             width: 28,
             height: 28,
-            borderRadius: 14,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "rgba(185, 202, 190, 0.72)",
+            backgroundColor: "transparent",
             opacity: hideContent ? 0 : 1,
           }}
         >
-          <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+          {playArrow ? (
+            <LottieView
+              source={ARROW_ANIMATION}
+              autoPlay
+              loop={false}
+              renderMode="SOFTWARE"
+              onAnimationFinish={onArrowDone}
+              style={{ width: 22, height: 22, backgroundColor: "transparent" }}
+            />
+          ) : (
+            <ArrowUpRight size={16} color="#121212" strokeWidth={2.8} />
+          )}
         </View>
         <View style={{ paddingRight: 34, opacity: hideContent ? 0 : 1 }}>
           <Text ref={titleRef} numberOfLines={1} style={CARD_TITLE}>

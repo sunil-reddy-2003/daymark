@@ -19,7 +19,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   ClipboardList,
   Flame,
   Target,
@@ -34,6 +33,7 @@ import {
   ActivityRecentItem,
   DetailedActivityStats,
 } from "../types/user";
+import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import { FROSTED_CARD_STYLE } from "./AuthFormFields";
 import { CARD_NUMBER, DETAIL_TITLE } from "./sharedText";
 
@@ -573,24 +573,14 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
         ))}
       </View>
 
-      {/* Collapsible Recent Activity */}
+      {/* Collapsible Recent Activity — reuses Home/Tasks CompletedHeaderBar ripple interaction */}
       <View className="mt-4 overflow-hidden rounded-[22px]" style={FROSTED_CARD_STYLE}>
-        <Pressable
+        <CompletedHeaderBar
+          label="Recent activity"
+          count={recent.length}
+          expanded={recentExpanded}
           onPress={() => setRecentExpanded((open) => !open)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: recentExpanded }}
-          accessibilityLabel={`Recent activity (${recent.length})`}
-          className="flex-row items-center justify-between px-4 py-3.5 active:opacity-75"
-        >
-          <Text className="text-[14px] font-extrabold" style={{ color: "#121212" }}>
-            Recent activity ({recent.length})
-          </Text>
-          {recentExpanded ? (
-            <ChevronUp size={19} color="#2d2e2b" strokeWidth={2.2} />
-          ) : (
-            <ChevronDown size={19} color="#50605a" strokeWidth={2.2} />
-          )}
-        </Pressable>
+        />
 
         {recentExpanded ? (
           <View className="px-4 pb-2">
