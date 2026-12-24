@@ -1,20 +1,20 @@
-import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import React, { ComponentRef, useCallback, useEffect, useRef, useState } from "react";
+import { LayoutChangeEvent, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import {
-  ArrowLeft,
   ArrowUpRight,
   ChevronRight,
   KeyRound,
   LogIn,
   LogOut,
-  Pencil,
+  PencilLine,
   Settings,
+  Undo2,
   UserRoundPen,
 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { useActivityStats } from "../hooks/useActivityStats";
 import { ActivityCategory, UserRoute } from "../types/user";
-import ActivityDetailView from "../components/ActivityDetailView";
+import SharedActivityOverlay, { SharedCardSnapshot } from "../components/SharedActivityOverlay";
 import {
   FROSTED_CARD_STYLE,
   PrimaryButton,
@@ -30,12 +30,14 @@ interface UserScreenProps {
   active?: boolean;
   statsRefreshKey?: number;
   onAuthNavigateHome?: () => void;
+  onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 export default function UserScreen({
   active = true,
   statsRefreshKey = 0,
   onAuthNavigateHome,
+  onRegisterBackHandler,
 }: UserScreenProps) {
   const {
     status,
@@ -49,7 +51,11 @@ export default function UserScreen({
     dismissGuestMigration,
   } = useAuth();
   const [route, setRoute] = useState<UserRoute>("main");
-  const [selectedActivity, setSelectedActivity] = useState<ActivityCategory>("daily_tasks");
+  const [activeSnapshot, setActiveSnapshot] = useState<SharedCardSnapshot | null>(null);
+  const [overlayClosing, setOverlayClosing] = useState(false);
+  const [containerSize, setContainerSize] = useState({ width: 390, height: 800 });
+  const containerRef = useRef<ComponentRef<typeof View> | null>(null);
+  const cardRefs = useRef<Partial<Record<ActivityCategory, ComponentRef<typeof View> | null>>>({});
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
   const { details, refresh: refreshStats } = useActivityStats(
@@ -61,10 +67,74 @@ export default function UserScreen({
     if (active) refreshStats();
   }, [active, refreshStats]);
 
-  const openActivityDetail = (category: ActivityCategory) => {
-    setSelectedActivity(category);
-    setRoute("activity_detail");
-  };
+  const requestCloseActivityOverlay = useCallback(() => {
+    if (!activeSnapshot || overlayClosing) return;
+    setOverlayClosing(true);
+  }, [activeSnapshot, overlayClosing]);
+
+  const finishCloseActivityOverlay = useCallback(() => {
+    setActiveSnapshot(null);
+    setOverlayClosing(false);
+  }, []);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    if (!active) {
+      onRegisterBackHandler(null);
+      return;
+    }
+    onRegisterBackHandler(() => {
+      if (logoutModalOpen) {
+        setLogoutModalOpen(false);
+        return true;
+      }
+      if (activeSnapshot) {
+        requestCloseActivityOverlay();
+        return true;
+      }
+      if (route !== "main") {
+        setRoute("main");
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [active, activeSnapshot, logoutModalOpen, onRegisterBackHandler, requestCloseActivityOverlay, route]);
+
+  const handleContainerLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setContainerSize({ width, height });
+  }, []);
+
+  const openActivityDetail = useCallback(
+    (card: { category: ActivityCategory; title: string; value: string; subtitle: string }) => {
+      const cardNode = cardRefs.current[card.category];
+      const containerNode = containerRef.current;
+      if (cardNode && containerNode && typeof cardNode.measureInWindow === "function") {
+        containerNode.measureInWindow((cx, cy) => {
+          cardNode.measureInWindow((x, y, width, height) => {
+            setOverlayClosing(false);
+            setActiveSnapshot({
+              ...card,
+              rect: {
+                x: Math.max(0, x - cx),
+                y: Math.max(0, y - cy),
+                width: width > 0 ? width : 165,
+                height: height > 0 ? height : 104,
+              },
+            });
+          });
+        });
+        return;
+      }
+      setOverlayClosing(false);
+      setActiveSnapshot({
+        ...card,
+        rect: { x: 20, y: 260, width: 168, height: 104 },
+      });
+    },
+    [],
+  );
 
   const handleConfirmLogout = async () => {
     setLogoutModalOpen(false);
@@ -135,17 +205,6 @@ export default function UserScreen({
     );
   }
 
-  if (route === "activity_detail") {
-    return (
-      <ActivityDetailView
-        category={selectedActivity}
-        ownerId={ownerId}
-        details={details}
-        onBack={() => { setRoute("main"); refreshStats(); }}
-      />
-    );
-  }
-
   const activityCards: {
     category: ActivityCategory;
     title: string;
@@ -187,31 +246,29 @@ export default function UserScreen({
   ];
 
   return (
-    <View className="flex-1">
+    <View ref={containerRef} onLayout={handleContainerLayout} className="relative flex-1">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top bar matching Frame 1: Back left, Edit pencil right */}
+        {/* Top bar matching Frame 1: bare Back left, bare Edit pencil right */}
         <View className="flex-row items-center justify-between">
           <Pressable
             onPress={() => onAuthNavigateHome?.()}
             accessibilityRole="button"
             accessibilityLabel="Back to home"
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-            style={FROSTED_CARD_STYLE}
+            className="h-10 w-10 items-center justify-center active:opacity-60"
           >
-            <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+            <Undo2 size={21} color="#121212" strokeWidth={2.2} />
           </Pressable>
           <Pressable
             onPress={() => setRoute(status === "authenticated" ? "edit_profile" : "sign_in")}
             accessibilityRole="button"
             accessibilityLabel={status === "authenticated" ? "Edit profile" : "Sign in"}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-            style={FROSTED_CARD_STYLE}
+            className="h-10 w-10 items-center justify-center active:opacity-60"
           >
-            <Pencil size={17} color="#121212" strokeWidth={2.1} />
+            <PencilLine size={20} color="#121212" strokeWidth={2.1} />
           </Pressable>
         </View>
 
@@ -308,14 +365,34 @@ export default function UserScreen({
         </Text>
         <View className="gap-3">
           <View className="flex-row gap-3">
-            <ActivityCard card={activityCards[0]} onPress={openActivityDetail} />
-            <ActivityCard card={activityCards[1]} onPress={openActivityDetail} />
+            <ActivityCard
+              card={activityCards[0]}
+              onRegisterRef={(node) => { cardRefs.current[activityCards[0].category] = node; }}
+              onPress={openActivityDetail}
+            />
+            <ActivityCard
+              card={activityCards[1]}
+              onRegisterRef={(node) => { cardRefs.current[activityCards[1].category] = node; }}
+              onPress={openActivityDetail}
+            />
           </View>
           <View className="flex-row gap-3">
-            <ActivityCard card={activityCards[2]} onPress={openActivityDetail} />
-            <ActivityCard card={activityCards[3]} onPress={openActivityDetail} />
+            <ActivityCard
+              card={activityCards[2]}
+              onRegisterRef={(node) => { cardRefs.current[activityCards[2].category] = node; }}
+              onPress={openActivityDetail}
+            />
+            <ActivityCard
+              card={activityCards[3]}
+              onRegisterRef={(node) => { cardRefs.current[activityCards[3].category] = node; }}
+              onPress={openActivityDetail}
+            />
           </View>
-          <ActivityCard card={activityCards[4]} onPress={openActivityDetail} />
+          <ActivityCard
+            card={activityCards[4]}
+            onRegisterRef={(node) => { cardRefs.current[activityCards[4].category] = node; }}
+            onPress={openActivityDetail}
+          />
         </View>
 
         {/* Bottom action menu card matching Frame 1 */}
@@ -352,6 +429,19 @@ export default function UserScreen({
           )}
         </View>
       </ScrollView>
+
+      {/* Shared-element card-to-screen expansion overlay */}
+      {activeSnapshot ? (
+        <SharedActivityOverlay
+          snapshot={activeSnapshot}
+          containerSize={containerSize}
+          ownerId={ownerId}
+          details={details}
+          closing={overlayClosing}
+          onCloseRequest={requestCloseActivityOverlay}
+          onCloseComplete={finishCloseActivityOverlay}
+        />
+      ) : null}
 
       {/* Logout Confirmation Modal */}
       <Modal
@@ -407,6 +497,7 @@ export default function UserScreen({
 
 function ActivityCard({
   card,
+  onRegisterRef,
   onPress,
 }: {
   card: {
@@ -416,45 +507,56 @@ function ActivityCard({
     subtitle: string;
     fullWidth?: boolean;
   };
-  onPress: (category: ActivityCategory) => void;
+  onRegisterRef: (node: ComponentRef<typeof View> | null) => void;
+  onPress: (card: {
+    category: ActivityCategory;
+    title: string;
+    value: string;
+    subtitle: string;
+  }) => void;
 }) {
   return (
-    <Pressable
-      onPress={() => onPress(card.category)}
-      accessibilityRole="button"
-      accessibilityLabel={`${card.title}: ${card.value}, view details`}
-      className="rounded-[22px] p-4 active:opacity-80"
-      style={{
-        ...FROSTED_CARD_STYLE,
-        flex: 1,
-        minHeight: card.fullWidth ? 82 : 104,
-        justifyContent: "space-between",
-      }}
+    <View
+      ref={onRegisterRef}
+      collapsable={false}
+      style={{ flex: 1 }}
     >
-      <View className="flex-row items-start justify-between">
-        <Text
-          numberOfLines={1}
-          className="flex-1 pr-2 text-[12px] font-bold"
-          style={{ color: "#2d2e2b" }}
-        >
-          {card.title}
-        </Text>
-        <View
-          className="h-7 w-7 items-center justify-center rounded-full"
-          style={{ backgroundColor: "rgba(185, 202, 190, 0.72)" }}
-        >
-          <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+      <Pressable
+        onPress={() => onPress(card)}
+        accessibilityRole="button"
+        accessibilityLabel={`${card.title}: ${card.value}, view details`}
+        className="rounded-[22px] p-4 active:opacity-80"
+        style={{
+          ...FROSTED_CARD_STYLE,
+          minHeight: card.fullWidth ? 82 : 104,
+          justifyContent: "space-between",
+        }}
+      >
+        <View className="flex-row items-start justify-between">
+          <Text
+            numberOfLines={1}
+            className="flex-1 pr-2 text-[12px] font-bold"
+            style={{ color: "#2d2e2b" }}
+          >
+            {card.title}
+          </Text>
+          <View
+            className="h-7 w-7 items-center justify-center rounded-full"
+            style={{ backgroundColor: "rgba(185, 202, 190, 0.72)" }}
+          >
+            <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+          </View>
         </View>
-      </View>
-      <View className={card.fullWidth ? "mt-1 flex-row items-baseline justify-between" : "mt-2"}>
-        <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
-          {card.value}
-        </Text>
-        <Text numberOfLines={1} className="text-[11px] font-medium" style={{ color: "#50605a" }}>
-          {card.subtitle}
-        </Text>
-      </View>
-    </Pressable>
+        <View className={card.fullWidth ? "mt-1 flex-row items-baseline justify-between" : "mt-2"}>
+          <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+            {card.value}
+          </Text>
+          <Text numberOfLines={1} className="text-[11px] font-medium" style={{ color: "#50605a" }}>
+            {card.subtitle}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
   );
 }
 

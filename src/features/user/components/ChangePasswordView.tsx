@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { ArrowLeft, Check } from "lucide-react-native";
+import { Check, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { getPasswordChecks, validatePassword } from "../services/authService";
 import {
@@ -76,10 +76,9 @@ export default function ChangePasswordView({
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-          style={FROSTED_CARD_STYLE}
+          className="h-10 w-10 items-center justify-center active:opacity-60"
         >
-          <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+          <Undo2 size={21} color="#121212" strokeWidth={2.2} />
         </Pressable>
         <Text className="text-[21px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
           Change password

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import Animated, { SharedValue, interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, {
   Circle,
   Defs,
@@ -13,7 +14,6 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import {
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -23,6 +23,7 @@ import {
   ClipboardList,
   Flame,
   Target,
+  Undo2,
 } from "lucide-react-native";
 import {
   DailyRangePoint,
@@ -139,6 +140,7 @@ interface ActivityDetailViewProps {
   ownerId: string;
   details: DetailedActivityStats;
   onBack: () => void;
+  sharedProgress?: SharedValue<number>;
 }
 
 export default function ActivityDetailView({
@@ -146,7 +148,13 @@ export default function ActivityDetailView({
   ownerId,
   details,
   onBack,
+  sharedProgress,
 }: ActivityDetailViewProps) {
+  const realSharedTextStyle = useAnimatedStyle(() => ({
+    opacity: sharedProgress
+      ? interpolate(sharedProgress.value, [0, 0.84, 1], [0, 0, 1])
+      : 1,
+  }));
   const isDailyTasks = category === "daily_tasks";
   const isGoals = category === "goals";
   const isStreaks = category === "streaks";
@@ -403,27 +411,29 @@ export default function ActivityDetailView({
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-          style={FROSTED_CARD_STYLE}
+          className="h-10 w-10 items-center justify-center active:opacity-60"
         >
-          <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+          <Undo2 size={21} color="#121212" strokeWidth={2.2} />
         </Pressable>
-        <Text className="text-[21px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+        <Animated.Text
+          className="text-[21px] font-extrabold tracking-tight"
+          style={[{ color: "#121212" }, realSharedTextStyle]}
+        >
           {title}
-        </Text>
+        </Animated.Text>
       </View>
 
       {/* Hero Card — Filter Dropdown sits inside at the top-right slot for Daily tasks */}
       <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
         <View className="flex-row items-center justify-between">
-          <View className="min-w-0 flex-1 pr-3">
+          <Animated.View className="min-w-0 flex-1 pr-3" style={realSharedTextStyle}>
             <Text className="text-[36px] font-extrabold leading-[40px] tracking-tight" style={{ color: "#121212" }}>
               {heroValue}
             </Text>
             <Text numberOfLines={1} className="mt-0.5 text-[12px] font-semibold" style={{ color: COLOR_LABEL }}>
               {heroSubtitle}
             </Text>
-          </View>
+          </Animated.View>
           {hasFilter ? (
             <Pressable
               onPress={() => setFilterMenuOpen(true)}
@@ -1035,11 +1045,30 @@ function DailyPieChart({
             />
           ) : null}
         </Svg>
-        <View style={{ position: "absolute", alignItems: "center" }}>
-          <Text className="text-[24px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+        <View style={{ position: "absolute", alignItems: "center", minWidth: 80 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 24,
+              fontWeight: "800",
+              color: "#121212",
+              letterSpacing: -0.5,
+              textAlign: "center",
+              minWidth: 64,
+            }}
+          >
             {rate}%
           </Text>
-          <Text className="text-[10px] font-semibold" style={{ color: COLOR_LABEL }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 10.5,
+              fontWeight: "600",
+              color: COLOR_LABEL,
+              textAlign: "center",
+              minWidth: 72,
+            }}
+          >
             {total === 0 ? "No tasks" : "Done"}
           </Text>
         </View>

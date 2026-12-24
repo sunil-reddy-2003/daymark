@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { ArrowLeft, Info } from "lucide-react-native";
+import { Info, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { validateEmail } from "../services/authService";
 import {
@@ -92,7 +92,7 @@ export default function SignInView({ onSuccess, onGoToSignUp, onBack }: SignInVi
         className="mb-4 flex-row items-center gap-2 self-start rounded-full px-3 py-2 active:opacity-75"
         style={FROSTED_CARD_STYLE}
       >
-        <ArrowLeft size={16} color="#121212" strokeWidth={2.2} />
+        <Undo2 size={16} color="#121212" strokeWidth={2.2} />
         <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
           {forgotMode ? "Back to sign in" : "Back"}
         </Text>

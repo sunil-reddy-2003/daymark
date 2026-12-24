@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { isHardwareSecureStorageAvailable } from "../services/secureStorage";
 import { AVATAR_PRESETS, AvatarPresetId } from "../types/user";
@@ -86,10 +86,9 @@ export function EditProfileView({
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-          style={FROSTED_CARD_STYLE}
+          className="h-10 w-10 items-center justify-center active:opacity-60"
         >
-          <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+          <Undo2 size={21} color="#121212" strokeWidth={2.2} />
         </Pressable>
         <Text className="text-[21px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
           Edit profile
@@ -185,10 +184,9 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
-          style={FROSTED_CARD_STYLE}
+          className="h-10 w-10 items-center justify-center active:opacity-60"
         >
-          <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+          <Undo2 size={21} color="#121212" strokeWidth={2.2} />
         </Pressable>
         <Text className="text-[21px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
           Settings

@@ -1,6 +1,6 @@
 import "./global.css";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -36,6 +36,10 @@ function AppShell() {
   const [tab, setTab] = useState<NavTab>("home");
   const [mountedTabs, setMountedTabs] = useState<Set<NavTab>>(() => new Set(["home"]));
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const userBackHandlerRef = useRef<(() => boolean) | null>(null);
+  const registerUserBackHandler = useCallback((handler: (() => boolean) | null) => {
+    userBackHandlerRef.current = handler;
+  }, []);
 
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
@@ -197,6 +201,33 @@ function AppShell() {
   }, [loading, tasks]);
 
   useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (dailyComposer && tab === "tasks") {
+        closeDailyComposer();
+        return true;
+      }
+      if (homeComposerOpen && tab === "home") {
+        closeComposer();
+        return true;
+      }
+      if (goalComposer && tab === "goals") {
+        closeGoalComposer();
+        return true;
+      }
+      if (tab === "user" && userBackHandlerRef.current?.()) {
+        return true;
+      }
+      if (tab !== "home") {
+        handleSelectTab("home");
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [closeComposer, closeDailyComposer, closeGoalComposer, dailyComposer, goalComposer, handleSelectTab, homeComposerOpen, tab]);
+
+  useEffect(() => {
     const handleWidgetUrl = (url: string | null | undefined) => {
       if (!url) return;
       if (url.startsWith("daymark://goals")) {
@@ -316,6 +347,7 @@ function AppShell() {
                 active={tab === "user"}
                 statsRefreshKey={accountVersion + tasks.length + goals.length + streaks.length}
                 onAuthNavigateHome={() => handleSelectTab("home")}
+                onRegisterBackHandler={registerUserBackHandler}
               />
             </TabLayer>
           ) : null}
