@@ -14,7 +14,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useActivityStats } from "../hooks/useActivityStats";
 import { ActivityCategory, UserRoute } from "../types/user";
-import SharedActivityOverlay, { SharedCardSnapshot } from "../components/SharedActivityOverlay";
+import SharedActivityOverlay, { CardRect, SharedCardSnapshot } from "../components/SharedActivityOverlay";
 import {
   FROSTED_CARD_STYLE,
   PrimaryButton,
@@ -25,12 +25,40 @@ import ChangePasswordView from "../components/ChangePasswordView";
 import SettingsView, { EditProfileView } from "../components/SettingsSubViews";
 import SignInView from "../components/SignInView";
 import SignUpView from "../components/SignUpView";
-
+import {
+  CARD_NUMBER,
+  CARD_SUBTITLE,
+  CARD_TITLE,
+  WIDE_SUBTITLE_WIDTH,
+} from "../components/sharedText";
 interface UserScreenProps {
   active?: boolean;
   statsRefreshKey?: number;
   onAuthNavigateHome?: () => void;
   onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
+}
+
+type CardData = {
+  category: ActivityCategory;
+  title: string;
+  value: string;
+  subtitle: string;
+  fullWidth?: boolean;
+};
+
+type ViewNode = ComponentRef<typeof View>;
+type TextNode = ComponentRef<typeof Text>;
+
+type CardTextNodes = {
+  title: TextNode | null;
+  number: TextNode | null;
+  subtitle: TextNode | null;
+};
+
+function measure(node: ViewNode | TextNode): Promise<CardRect> {
+  return new Promise((resolve) => {
+    node.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+  });
 }
 
 export default function UserScreen({
@@ -106,35 +134,24 @@ export default function UserScreen({
     setContainerSize({ width, height });
   }, []);
 
-  const openActivityDetail = useCallback(
-    (card: { category: ActivityCategory; title: string; value: string; subtitle: string }) => {
-      const cardNode = cardRefs.current[card.category];
-      const containerNode = containerRef.current;
-      if (cardNode && containerNode && typeof cardNode.measureInWindow === "function") {
-        containerNode.measureInWindow((cx, cy) => {
-          cardNode.measureInWindow((x, y, width, height) => {
-            setOverlayClosing(false);
-            setActiveSnapshot({
-              ...card,
-              rect: {
-                x: Math.max(0, x - cx),
-                y: Math.max(0, y - cy),
-                width: width > 0 ? width : 165,
-                height: height > 0 ? height : 104,
-              },
-            });
-          });
-        });
-        return;
-      }
-      setOverlayClosing(false);
-      setActiveSnapshot({
-        ...card,
-        rect: { x: 20, y: 260, width: 168, height: 104 },
-      });
-    },
-    [],
-  );
+  const openActivityDetail = useCallback((card: CardData, texts: CardTextNodes) => {
+    const container = containerRef.current;
+    const cardNode = cardRefs.current[card.category];
+    const { title, number, subtitle } = texts;
+    if (!container || !cardNode || !title || !number || !subtitle) return;
+
+    Promise.all([container, cardNode, title, number, subtitle].map(measure)).then(
+      ([origin, ...boxes]) => {
+        const [rect, titleRect, numberRect, subtitleRect] = boxes.map((box) => ({
+          ...box,
+          x: box.x - origin.x,
+          y: box.y - origin.y,
+        }));
+        setOverlayClosing(false);
+        setActiveSnapshot({ ...card, rect, titleRect, numberRect, subtitleRect });
+      },
+    );
+  }, []);
 
   const handleConfirmLogout = async () => {
     setLogoutModalOpen(false);
@@ -205,13 +222,7 @@ export default function UserScreen({
     );
   }
 
-  const activityCards: {
-    category: ActivityCategory;
-    title: string;
-    value: string;
-    subtitle: string;
-    fullWidth?: boolean;
-  }[] = [
+  const activityCards: CardData[] = [
     {
       category: "daily_tasks",
       title: "Daily tasks",
@@ -245,6 +256,15 @@ export default function UserScreen({
     },
   ];
 
+  const renderCard = (card: CardData) => (
+    <ActivityCard
+      card={card}
+      hideContent={activeSnapshot?.category === card.category}
+      onRegisterRef={(node) => { cardRefs.current[card.category] = node; }}
+      onPress={openActivityDetail}
+    />
+  );
+
   return (
     <View ref={containerRef} onLayout={handleContainerLayout} className="relative flex-1">
       <ScrollView
@@ -252,7 +272,6 @@ export default function UserScreen({
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top bar matching Frame 1: bare Back left, bare Edit pencil right */}
         <View className="flex-row items-center justify-between">
           <Pressable
             onPress={() => onAuthNavigateHome?.()}
@@ -272,7 +291,6 @@ export default function UserScreen({
           </Pressable>
         </View>
 
-        {/* Centered Profile Hero matching Frame 1 */}
         <View className="mb-6 mt-2 items-center">
           <UserAvatar
             fullName={user ? user.fullName : "Guest"}
@@ -289,9 +307,7 @@ export default function UserScreen({
             </Text>
             <View
               className="rounded-full px-2.5 py-0.5"
-              style={{
-                backgroundColor: status === "authenticated" ? "#2d2e2b" : "#b9cabe",
-              }}
+              style={{ backgroundColor: status === "authenticated" ? "#2d2e2b" : "#b9cabe" }}
             >
               <Text
                 className="text-[10px] font-bold"
@@ -356,7 +372,6 @@ export default function UserScreen({
           </View>
         ) : null}
 
-        {/* Your activity — 5 cards with top-right arrow linking to detailed stats */}
         <Text
           className="mb-3 px-1 text-[14px] font-extrabold tracking-tight"
           style={{ color: "#121212" }}
@@ -365,72 +380,28 @@ export default function UserScreen({
         </Text>
         <View className="gap-3">
           <View className="flex-row gap-3">
-            <ActivityCard
-              card={activityCards[0]}
-              onRegisterRef={(node) => { cardRefs.current[activityCards[0].category] = node; }}
-              onPress={openActivityDetail}
-            />
-            <ActivityCard
-              card={activityCards[1]}
-              onRegisterRef={(node) => { cardRefs.current[activityCards[1].category] = node; }}
-              onPress={openActivityDetail}
-            />
+            {renderCard(activityCards[0])}
+            {renderCard(activityCards[1])}
           </View>
           <View className="flex-row gap-3">
-            <ActivityCard
-              card={activityCards[2]}
-              onRegisterRef={(node) => { cardRefs.current[activityCards[2].category] = node; }}
-              onPress={openActivityDetail}
-            />
-            <ActivityCard
-              card={activityCards[3]}
-              onRegisterRef={(node) => { cardRefs.current[activityCards[3].category] = node; }}
-              onPress={openActivityDetail}
-            />
+            {renderCard(activityCards[2])}
+            {renderCard(activityCards[3])}
           </View>
-          <ActivityCard
-            card={activityCards[4]}
-            onRegisterRef={(node) => { cardRefs.current[activityCards[4].category] = node; }}
-            onPress={openActivityDetail}
-          />
+          {renderCard(activityCards[4])}
         </View>
 
-        {/* Bottom action menu card matching Frame 1 */}
         <View className="mt-5 rounded-[26px] px-4 py-1.5" style={FROSTED_CARD_STYLE}>
-          <MenuActionRow
-            label="Edit profile"
-            Icon={UserRoundPen}
-            onPress={() => setRoute("edit_profile")}
-          />
-          <MenuActionRow
-            label="Settings"
-            Icon={Settings}
-            onPress={() => setRoute("settings")}
-          />
-          <MenuActionRow
-            label="Change password"
-            Icon={KeyRound}
-            onPress={() => setRoute("change_password")}
-          />
+          <MenuActionRow label="Edit profile" Icon={UserRoundPen} onPress={() => setRoute("edit_profile")} />
+          <MenuActionRow label="Settings" Icon={Settings} onPress={() => setRoute("settings")} />
+          <MenuActionRow label="Change password" Icon={KeyRound} onPress={() => setRoute("change_password")} />
           {status === "authenticated" ? (
-            <MenuActionRow
-              label="Logout"
-              Icon={LogOut}
-              onPress={() => setLogoutModalOpen(true)}
-              last
-            />
+            <MenuActionRow label="Logout" Icon={LogOut} onPress={() => setLogoutModalOpen(true)} last />
           ) : (
-            <MenuActionRow
-              label="Sign in"
-              Icon={LogIn}
-              onPress={() => setRoute("sign_in")}
-              last
-            />
+            <MenuActionRow label="Sign in" Icon={LogIn} onPress={() => setRoute("sign_in")} last />
           )}
         </View>
       </ScrollView>
 
-      {/* Shared-element card-to-screen expansion overlay */}
       {activeSnapshot ? (
         <SharedActivityOverlay
           snapshot={activeSnapshot}
@@ -443,7 +414,6 @@ export default function UserScreen({
         />
       ) : null}
 
-      {/* Logout Confirmation Modal */}
       <Modal
         visible={logoutModalOpen}
         transparent
@@ -497,61 +467,83 @@ export default function UserScreen({
 
 function ActivityCard({
   card,
+  hideContent = false,
   onRegisterRef,
   onPress,
 }: {
-  card: {
-    category: ActivityCategory;
-    title: string;
-    value: string;
-    subtitle: string;
-    fullWidth?: boolean;
-  };
+  card: CardData;
+  hideContent?: boolean;
   onRegisterRef: (node: ComponentRef<typeof View> | null) => void;
-  onPress: (card: {
-    category: ActivityCategory;
-    title: string;
-    value: string;
-    subtitle: string;
-  }) => void;
+  onPress: (card: CardData, texts: CardTextNodes) => void;
 }) {
+  const titleRef = useRef<TextNode>(null);
+  const numberRef = useRef<TextNode>(null);
+  const subtitleRef = useRef<TextNode>(null);
+
   return (
-    <View
-      ref={onRegisterRef}
-      collapsable={false}
-      style={{ flex: 1 }}
-    >
+    <View ref={onRegisterRef} collapsable={false} style={{ flex: 1 }}>
       <Pressable
-        onPress={() => onPress(card)}
+        onPress={() =>
+          onPress(card, {
+            title: titleRef.current,
+            number: numberRef.current,
+            subtitle: subtitleRef.current,
+          })
+        }
         accessibilityRole="button"
         accessibilityLabel={`${card.title}: ${card.value}, view details`}
-        className="rounded-[22px] p-4 active:opacity-80"
+        className="relative rounded-[22px] active:opacity-80"
         style={{
           ...FROSTED_CARD_STYLE,
+          padding: 16,
           minHeight: card.fullWidth ? 82 : 104,
           justifyContent: "space-between",
         }}
       >
-        <View className="flex-row items-start justify-between">
-          <Text
-            numberOfLines={1}
-            className="flex-1 pr-2 text-[12px] font-bold"
-            style={{ color: "#2d2e2b" }}
-          >
+        {/* Absolutely positioned, so it never moves the other elements */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            right: 14,
+            top: 14,
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(185, 202, 190, 0.72)",
+            opacity: hideContent ? 0 : 1,
+          }}
+        >
+          <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+        </View>
+        <View style={{ paddingRight: 34, opacity: hideContent ? 0 : 1 }}>
+          <Text ref={titleRef} numberOfLines={1} style={CARD_TITLE}>
             {card.title}
           </Text>
-          <View
-            className="h-7 w-7 items-center justify-center rounded-full"
-            style={{ backgroundColor: "rgba(185, 202, 190, 0.72)" }}
-          >
-            <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
-          </View>
         </View>
-        <View className={card.fullWidth ? "mt-1 flex-row items-baseline justify-between" : "mt-2"}>
-          <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+        <View
+          style={[
+            { opacity: hideContent ? 0 : 1, marginTop: card.fullWidth ? 4 : 8 },
+            card.fullWidth
+              ? { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }
+              : null,
+          ]}
+        >
+          <Text ref={numberRef} style={CARD_NUMBER}>
             {card.value}
           </Text>
-          <Text numberOfLines={1} className="text-[11px] font-medium" style={{ color: "#50605a" }}>
+          <Text
+            ref={subtitleRef}
+            numberOfLines={1}
+            style={[
+              CARD_SUBTITLE,
+              card.fullWidth
+                ? { width: WIDE_SUBTITLE_WIDTH, textAlign: "right", marginBottom: 4 }
+                : null,
+            ]}
+          >
             {card.subtitle}
           </Text>
         </View>

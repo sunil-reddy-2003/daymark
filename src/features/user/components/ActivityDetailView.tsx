@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { SharedValue, interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, {
@@ -35,6 +35,7 @@ import {
   DetailedActivityStats,
 } from "../types/user";
 import { FROSTED_CARD_STYLE } from "./AuthFormFields";
+import { CARD_NUMBER, DETAIL_TITLE } from "./sharedText";
 
 type FilterMode = "day" | "week" | "month" | "year" | "custom";
 
@@ -141,6 +142,7 @@ interface ActivityDetailViewProps {
   details: DetailedActivityStats;
   onBack: () => void;
   sharedProgress?: SharedValue<number>;
+  closing?: boolean;
 }
 
 export default function ActivityDetailView({
@@ -149,12 +151,24 @@ export default function ActivityDetailView({
   details,
   onBack,
   sharedProgress,
+  closing,
 }: ActivityDetailViewProps) {
+  // Appears in one step on the last frame, so it never overlaps the moving copy
   const realSharedTextStyle = useAnimatedStyle(() => ({
+    opacity: !sharedProgress || sharedProgress.value >= 0.999 ? 1 : 0,
+  }));
+
+  const realHeroSubtitleStyle = useAnimatedStyle(() => ({
     opacity: sharedProgress
-      ? interpolate(sharedProgress.value, [0, 0.84, 1], [0, 0, 1])
+      ? interpolate(sharedProgress.value, [0, 0.68, 0.9], [0, 0, 1], "clamp")
       : 1,
   }));
+
+const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffect(() => {
+    // go back to the top so the text lines up while closing
+    if (closing) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [closing]);
+
   const isDailyTasks = category === "daily_tasks";
   const isGoals = category === "goals";
   const isStreaks = category === "streaks";
@@ -401,38 +415,62 @@ export default function ActivityDetailView({
 
   return (
     <ScrollView
+      ref={scrollRef}
       className="flex-1"
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Top Bar */}
-      <View className="mb-4 flex-row items-center gap-3">
+      {/* Top Bar: title is pinned to the exact spot where the moving title stops */}
+      <View style={{ height: 40, marginBottom: 16 }}>
         <Pressable
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center active:opacity-60"
+          className="items-center justify-center active:opacity-60"
+          style={{ width: 40, height: 40 }}
         >
           <Undo2 size={21} color="#121212" strokeWidth={2.2} />
         </Pressable>
         <Animated.Text
-          className="text-[21px] font-extrabold tracking-tight"
-          style={[{ color: "#121212" }, realSharedTextStyle]}
+          numberOfLines={1}
+          style={[DETAIL_TITLE, { position: "absolute", left: 52, top: 7 }, realSharedTextStyle]}
         >
           {title}
         </Animated.Text>
       </View>
 
       {/* Hero Card — Filter Dropdown sits inside at the top-right slot for Daily tasks */}
-      <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
+      <View className="rounded-[24px]" style={[FROSTED_CARD_STYLE, { padding: 20 }]}>
         <View className="flex-row items-center justify-between">
-          <Animated.View className="min-w-0 flex-1 pr-3" style={realSharedTextStyle}>
-            <Text className="text-[36px] font-extrabold leading-[40px] tracking-tight" style={{ color: "#121212" }}>
-              {heroValue}
-            </Text>
-            <Text numberOfLines={1} className="mt-0.5 text-[12px] font-semibold" style={{ color: COLOR_LABEL }}>
+          <Animated.View className="min-w-0 flex-1 pr-3">
+            {/* Drawn exactly like the moving number: card text scaled by 36/26 */}
+            <View style={{ height: 40 }}>
+              <Animated.Text
+                style={[
+                  CARD_NUMBER,
+                  {
+                    position: "absolute",
+                    left: 0,
+                    top: (40 - 32 * (36 / 26)) / 2,
+                    width: 240,
+                    transformOrigin: "left top",
+                    transform: [{ scale: 36 / 26 }],
+                  },
+                  realSharedTextStyle,
+                ]}
+              >
+                {heroValue}
+              </Animated.Text>
+            </View>
+            <Animated.Text
+              numberOfLines={1}
+              style={[
+                { marginTop: 2, fontSize: 12, lineHeight: 16, fontWeight: "600", color: COLOR_LABEL },
+                realHeroSubtitleStyle,
+              ]}
+            >
               {heroSubtitle}
-            </Text>
+            </Animated.Text>
           </Animated.View>
           {hasFilter ? (
             <Pressable

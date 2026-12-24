@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -8,9 +8,18 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { ArrowUpRight } from "lucide-react-native";
 import ScreenGradientBackground from "../../../components/ScreenGradientBackground";
 import { ActivityCategory, DetailedActivityStats } from "../types/user";
 import ActivityDetailView from "./ActivityDetailView";
+import {
+  CARD_INSET,
+  CARD_NUMBER,
+  CARD_TITLE,
+  CARD_SUBTITLE,
+  DETAIL_TITLE,
+  WIDE_SUBTITLE_WIDTH,
+} from "./sharedText";
 
 export interface CardRect {
   x: number;
@@ -25,7 +34,14 @@ export interface SharedCardSnapshot {
   value: string;
   subtitle: string;
   rect: CardRect;
+  /** Measured from the card's real text, so font size settings cannot shift them */
+  titleRect: CardRect;
+  numberRect: CardRect;
+  subtitleRect: CardRect;
 }
+
+/** Kept at 2000ms for visual debugging. Reduce to ~420–460ms for production. */
+export const DEFAULT_TRANSITION_DURATION_MS = 500;
 
 interface SharedActivityOverlayProps {
   snapshot: SharedCardSnapshot;
@@ -33,13 +49,14 @@ interface SharedActivityOverlayProps {
   ownerId: string;
   details: DetailedActivityStats;
   closing: boolean;
+  durationMs?: number;
   onCloseRequest: () => void;
   onCloseComplete: () => void;
 }
 
-const EXPAND_DURATION_MS = 460;
-const COLLAPSE_DURATION_MS = 460;
 const EASING_IN_OUT = Easing.inOut(Easing.cubic);
+/** Below this point of the animation we show an exact copy of the card's own text */
+const REST = 0.04;
 
 export default function SharedActivityOverlay({
   snapshot,
@@ -47,6 +64,7 @@ export default function SharedActivityOverlay({
   ownerId,
   details,
   closing,
+  durationMs = DEFAULT_TRANSITION_DURATION_MS,
   onCloseRequest,
   onCloseComplete,
 }: SharedActivityOverlayProps) {
@@ -54,152 +72,150 @@ export default function SharedActivityOverlay({
 
   useEffect(() => {
     if (!closing) {
-      progress.value = withTiming(1, {
-        duration: EXPAND_DURATION_MS,
-        easing: EASING_IN_OUT,
-      });
+      progress.value = withTiming(1, { duration: durationMs, easing: EASING_IN_OUT });
     } else {
       progress.value = withTiming(
         0,
-        { duration: COLLAPSE_DURATION_MS, easing: EASING_IN_OUT },
+        { duration: durationMs, easing: EASING_IN_OUT },
         (finished) => {
           if (finished) runOnJS(onCloseComplete)();
         },
       );
     }
-  }, [closing, onCloseComplete, progress]);
+  }, [closing, durationMs, onCloseComplete, progress]);
 
-  const { rect } = snapshot;
+  const { rect, titleRect, numberRect, subtitleRect } = snapshot;
   const fullW = Math.max(containerSize.width, 1);
   const fullH = Math.max(containerSize.height, 1);
+  const isWide = snapshot.category === "diary";
 
-  // Outer wrapper reaches opacity 0 BEFORE unmount so the final JS unmount frame is invisible.
-  const overlayFadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.14, 1], [0, 1, 1]),
+  // Start: the measured position of each text on the card
+  const titleStartX = titleRect.x;
+  // centres the scaled large title on the card title's line
+  const titleStartY = titleRect.y + (titleRect.height * (1 - (26 * (12 / 21)) / 16)) / 2;
+  const numStartX = numberRect.x;
+  const numStartY = numberRect.y;
+  const grow = 36 / 26;
+  const subStartX = subtitleRect.x;
+  const subStartY = subtitleRect.y;
+
+  // End: exactly where ActivityDetailView draws each text
+  const titleEndX = 72; // 20 + 40 back button + 12 gap
+  const titleEndY = 19; // 12 + (40 - 26) / 2
+  const numEndX = 41; // 20 + 1 border + 20 padding
+  const numEndY = 89; // 12 + 40 + 16 + 1 + 20
+  const subEndX = 41;
+  const subEndY = 131; // 89 + 40 + 2
+
+  const cardStyle = useAnimatedStyle(() => ({
+    left: interpolate(progress.value, [0, 1], [rect.x, 0]),
+    top: interpolate(progress.value, [0, 1], [rect.y, 0]),
+    width: interpolate(progress.value, [0, 1], [rect.width, fullW]),
+    height: interpolate(progress.value, [0, 1], [rect.height, fullH]),
+    borderRadius: interpolate(progress.value, [0, 1], [22, 0]),
   }));
 
-  // 1. Expanding card container silhouette (GPU transform-only size/position + radius)
-  const cardStyle = useAnimatedStyle(() => {
-    const x = interpolate(progress.value, [0, 1], [rect.x, 0]);
-    const y = interpolate(progress.value, [0, 1], [rect.y, 0]);
-    const w = interpolate(progress.value, [0, 1], [rect.width, fullW]);
-    const h = interpolate(progress.value, [0, 1], [rect.height, fullH]);
-    const radius = interpolate(progress.value, [0, 1], [22, 0]);
-    return {
-      left: x,
-      top: y,
-      width: w,
-      height: h,
-      borderRadius: radius,
-    };
-  });
-
-  // 2. Fixed full-screen gradient fades in inside the expanding card (never re-rasterized on Android)
-  const gradientOpacityStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.72], [0, 1]),
+  const alignedGradientStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: -interpolate(progress.value, [0, 1], [rect.x, 0]) },
+      { translateY: -interpolate(progress.value, [0, 1], [rect.y, 0]) },
+    ],
   }));
 
-  // 3. Soft scrim fading behind the expanding card
   const scrimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 1], [0, 0.3]),
+    opacity: interpolate(progress.value, [0, 1], [0, 0.2]),
   }));
 
-  // 4. Shared-element Title flying from card top-left to screen heading (72, 19)
-  const isFullWidth = snapshot.category === "diary";
-  const titleStartX = rect.x + 16;
-  const titleStartY = rect.y + 16;
-  const titleStyle = useAnimatedStyle(() => {
-    const tx = interpolate(progress.value, [0, 1], [titleStartX, 72]);
-    const ty = interpolate(progress.value, [0, 1], [titleStartY, 19]);
-    const scale = interpolate(progress.value, [0, 1], [12 / 21, 1]);
-    return {
-      opacity: interpolate(progress.value, [0, 0.12, 0.84, 1], [0, 1, 1, 0]),
-      transform: [{ translateX: tx }, { translateY: ty }, { scale }],
-    };
-  });
+  const frostedTintStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.5], [1, 0], "clamp"),
+  }));
 
-  // 5. Shared-element Big Number flying from card bottom-left to hero slot (40, 88)
-  const numStartX = rect.x + 16;
-  const numStartY = rect.y + (isFullWidth ? 40 : rect.height - 52);
-  const numStyle = useAnimatedStyle(() => {
-    const tx = interpolate(progress.value, [0, 1], [numStartX, 40]);
-    const ty = interpolate(progress.value, [0, 1], [numStartY, 88]);
-    const scale = interpolate(progress.value, [0, 1], [26 / 36, 1]);
-    return {
-      opacity: interpolate(progress.value, [0, 0.12, 0.84, 1], [0, 1, 1, 0]),
-      transform: [{ translateX: tx }, { translateY: ty }, { scale }],
-    };
-  });
-
-  // 6. Shared-element Subtitle flying from card bottom to hero subtitle slot (40, 130)
-  const subStartX = isFullWidth ? rect.x + rect.width - 116 : rect.x + 16;
-  const subStartY = isFullWidth ? rect.y + 52 : rect.y + rect.height - 24;
-  const subStyle = useAnimatedStyle(() => {
-    const tx = interpolate(progress.value, [0, 1], [subStartX, 40]);
-    const ty = interpolate(progress.value, [0, 1], [subStartY, 130]);
-    return {
-      opacity: interpolate(progress.value, [0, 0.12, 0.84, 1], [0, 1, 1, 0]),
-      transform: [{ translateX: tx }, { translateY: ty }],
-    };
-  });
-
-  // 7. Remaining detailed content fades & slides in during the second half
   const contentStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0.35, 0.92], [0, 1]),
-    transform: [{ translateY: interpolate(progress.value, [0.35, 1], [16, 0]) }],
+    opacity: interpolate(progress.value, [0.28, 0.86], [0, 1], "clamp"),
+  }));
+
+  // The arrow lives in the overlay too, so it is already there when the card lands
+  const arrowStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.3], [1, 0], "clamp"),
+  }));
+
+  // Title and number stay solid until the very last frame, then swap in one step.
+  // No cross-fade, so there are never two visible copies.
+  const restStyle = useAnimatedStyle(() => ({
+    opacity: progress.value < REST ? 1 : 0,
+  }));
+
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: progress.value < REST || progress.value >= 0.999 ? 0 : 1,
+    transform: [
+      { translateX: interpolate(progress.value, [0, 1], [titleStartX, titleEndX]) },
+      { translateY: interpolate(progress.value, [0, 1], [titleStartY, titleEndY]) },
+      { scale: interpolate(progress.value, [0, 1], [12 / 21, 1]) },
+    ],
+  }));
+
+  // One number for the whole trip: the card's own text, just scaled up
+  const smallNumStyle = useAnimatedStyle(() => ({
+    opacity: progress.value >= 0.999 ? 0 : 1,
+    transform: [
+      { translateX: interpolate(progress.value, [0, 1], [numStartX, numEndX]) },
+      {
+        translateY: interpolate(
+          progress.value,
+          [0, 1],
+          [numStartY, numEndY + (40 - 32 * grow) / 2],
+        ),
+      },
+      { scale: interpolate(progress.value, [0, 1], [1, grow]) },
+    ],
+  }));
+
+  const subStyle = useAnimatedStyle(() => ({
+    opacity:
+      progress.value < REST
+        ? 0
+        : interpolate(progress.value, [0.52, 0.68], [1, 0], "clamp"),
+    transform: [
+      { translateX: interpolate(progress.value, [0, 1], [subStartX, subEndX]) },
+      { translateY: interpolate(progress.value, [0, 1], [subStartY, subEndY]) },
+    ],
   }));
 
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, { zIndex: 30 }, overlayFadeStyle]}
-      pointerEvents="box-none"
-    >
-      {/* Subtle scrim */}
+    <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 30 }]} pointerEvents="box-none">
       <Animated.View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: "#121212" },
-          scrimStyle,
-        ]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: "#121212" }, scrimStyle]}
       />
 
-      {/* Physically expanding card — solid base stays clean, fades via overlayFadeStyle at unmount */}
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            overflow: "hidden",
-            backgroundColor: "#ebf1ed",
-          },
-          cardStyle,
-        ]}
-      >
+      <Animated.View style={[{ position: "absolute", overflow: "hidden" }, cardStyle]}>
         <Animated.View
           pointerEvents="none"
           style={[
-            {
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: fullW,
-              height: fullH,
-            },
-            gradientOpacityStyle,
+            { position: "absolute", left: 0, top: 0, width: fullW, height: fullH },
+            alignedGradientStyle,
           ]}
         >
           <ScreenGradientBackground />
         </Animated.View>
 
         <Animated.View
+          pointerEvents="none"
           style={[
+            StyleSheet.absoluteFill,
             {
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: fullW,
-              height: fullH,
+              backgroundColor: "rgba(235, 241, 237, 0.48)",
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: "rgba(235, 241, 237, 0.85)",
             },
+            frostedTintStyle,
+          ]}
+        />
+
+        <Animated.View
+          style={[
+            { position: "absolute", left: 0, top: 0, width: fullW, height: fullH },
             contentStyle,
           ]}
         >
@@ -209,85 +225,106 @@ export default function SharedActivityOverlay({
             details={details}
             onBack={onCloseRequest}
             sharedProgress={progress}
+            closing={closing}
           />
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              right: 15, // card's 14 + 1 border
+              top: 15,
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(185, 202, 190, 0.72)",
+            },
+            arrowStyle,
+          ]}
+        >
+          <ArrowUpRight size={15} color="#121212" strokeWidth={2.3} />
+        </Animated.View>
+
+        {/* Same layout as ActivityCard, so nothing moves on tap or on landing */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: rect.width,
+              height: rect.height,
+              padding: CARD_INSET,
+              justifyContent: "space-between",
+            },
+            restStyle,
+          ]}
+        >
+          <View style={{ paddingRight: 34 }}>
+            <Text numberOfLines={1} style={CARD_TITLE}>
+              {snapshot.title}
+            </Text>
+          </View>
+          <View
+            style={[
+              { marginTop: isWide ? 4 : 8 },
+              isWide && {
+                flexDirection: "row",
+                alignItems: "flex-end",
+                justifyContent: "space-between",
+              },
+            ]}
+          >
+            {/* kept only to hold the space; the moving number is drawn separately */}
+            <Text style={[CARD_NUMBER, { opacity: 0 }]}>{snapshot.value}</Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                CARD_SUBTITLE,
+                isWide && { width: WIDE_SUBTITLE_WIDTH, textAlign: "right", marginBottom: 4 },
+              ]}
+            >
+              {snapshot.subtitle}
+            </Text>
+          </View>
         </Animated.View>
       </Animated.View>
 
-      {/* Shared-element Title layer */}
-      <Animated.View
+      <Animated.Text
         pointerEvents="none"
-        style={[
-          {
-            position: "absolute",
-            left: 0,
-            top: 0,
-            transformOrigin: "left top",
-          },
-          titleStyle,
-        ]}
+        style={[styles.floating, DETAIL_TITLE, titleStyle]}
       >
-        <Text
-          numberOfLines={1}
-          style={{
-            fontSize: 21,
-            fontWeight: "800",
-            color: "#121212",
-            letterSpacing: -0.4,
-          }}
-        >
-          {snapshot.title}
-        </Text>
-      </Animated.View>
+        {snapshot.title}
+      </Animated.Text>
 
-      {/* Shared-element Number layer */}
-      <Animated.View
+      <Animated.Text
         pointerEvents="none"
-        style={[
-          {
-            position: "absolute",
-            left: 0,
-            top: 0,
-            transformOrigin: "left top",
-          },
-          numStyle,
-        ]}
+        style={[styles.floating, CARD_NUMBER, smallNumStyle]}
       >
-        <Text
-          numberOfLines={1}
-          style={{
-            fontSize: 36,
-            fontWeight: "800",
-            color: "#121212",
-            lineHeight: 40,
-          }}
-        >
-          {snapshot.value}
-        </Text>
-      </Animated.View>
+        {snapshot.value}
+      </Animated.Text>
 
-      {/* Shared-element Subtitle layer */}
-      <Animated.View
+      <Animated.Text
         pointerEvents="none"
         style={[
-          {
-            position: "absolute",
-            left: 0,
-            top: 0,
-          },
+          styles.floating,
+          CARD_SUBTITLE,
+          { width: WIDE_SUBTITLE_WIDTH, textAlign: isWide ? "right" : "left" },
           subStyle,
         ]}
       >
-        <Text
-          numberOfLines={1}
-          style={{
-            fontSize: 12,
-            fontWeight: "600",
-            color: "#50605a",
-          }}
-        >
-          {snapshot.subtitle}
-        </Text>
-      </Animated.View>
+        {snapshot.subtitle}
+      </Animated.Text>
     </Animated.View>
   );
 }
+
+const styles = StyleSheet.create({
+  // fixed width so the phone never cuts the text to "0 act..."
+  floating: { position: "absolute", left: 0, top: 0, width: 240, transformOrigin: "left top" },
+});
