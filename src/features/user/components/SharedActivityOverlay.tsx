@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useEffect } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -68,6 +70,7 @@ export default function SharedActivityOverlay({
   onCloseRequest,
   onCloseComplete,
 }: SharedActivityOverlayProps) {
+  const theme = useTheme();
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -204,10 +207,10 @@ export default function SharedActivityOverlay({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: "rgba(235, 241, 237, 0.48)",
+              backgroundColor: hexToRgba(theme.surface, 0.48),
               borderRadius: 22,
               borderWidth: 1,
-              borderColor: "rgba(235, 241, 237, 0.85)",
+              borderColor: hexToRgba(theme.surface, 0.85),
             },
             frostedTintStyle,
           ]}

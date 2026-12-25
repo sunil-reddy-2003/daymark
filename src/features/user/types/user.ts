@@ -1,3 +1,5 @@
+import type { ThemeId } from "../../../theme/themes";
+
 export type AuthStatus = "restoring" | "guest" | "authenticated" | "signing_out";
 
 export type AvatarPresetId = "sage" | "moss" | "charcoal" | "mist" | "slate" | "obsidian";
@@ -41,6 +43,7 @@ export interface AuthSession {
 }
 
 export interface UserPreferences {
+  themeId: ThemeId;
   goalPauseReminders: boolean;
   streakReminders: boolean;
   dailySummaryReminders: boolean;
@@ -49,6 +52,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  themeId: "sage",
   goalPauseReminders: true,
   streakReminders: true,
   dailySummaryReminders: false,

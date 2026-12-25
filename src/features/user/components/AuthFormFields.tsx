@@ -10,6 +10,8 @@ import Animated, {
 import { AlertCircle, Check, CheckCircle2, Eye, EyeOff } from "lucide-react-native";
 import { getPasswordChecks, getPasswordStrength } from "../services/authService";
 import { AVATAR_PRESETS, AvatarPresetId } from "../types/user";
+import { useTheme } from "../../../theme/useTheme";
+import { hexToRgba } from "../../../theme/themes";
 
 export const FROSTED_CARD_STYLE = {
   backgroundColor: "rgba(235, 241, 237, 0.48)",
@@ -46,16 +48,20 @@ export function UserAvatar({
   avatarUri?: string | null;
   size?: number;
 }) {
+  const theme = useTheme();
+  const isDefault = !presetId || presetId === "sage";
   const preset = getAvatarPreset(presetId);
+  const bg = isDefault ? theme.mid : preset.backgroundColor;
+  const fg = isDefault ? theme.ink : preset.foregroundColor;
   return (
     <View
       className="items-center justify-center overflow-hidden rounded-full"
       style={{
         width: size,
         height: size,
-        backgroundColor: preset.backgroundColor,
+        backgroundColor: bg,
         borderWidth: 2,
-        borderColor: "rgba(235, 241, 237, 0.9)",
+        borderColor: hexToRgba(theme.surface, 0.9),
       }}
     >
       {avatarUri ? (
@@ -69,7 +75,7 @@ export function UserAvatar({
         <Text
           className="font-extrabold tracking-wide"
           style={{
-            color: preset.foregroundColor,
+            color: fg,
             fontSize: Math.round(size * 0.36),
           }}
         >
@@ -89,6 +95,7 @@ export function FloatingLabel({
   floated: boolean;
   left?: number;
 }) {
+  const theme = useTheme();
   const progress = useSharedValue(floated ? 1 : 0);
 
   useEffect(() => {
@@ -114,7 +121,7 @@ export function FloatingLabel({
           position: "absolute",
           left,
           right: 16,
-          color: "#50605a",
+          color: theme.muted,
           fontWeight: floated ? "600" : "400",
         },
         labelStyle,
@@ -147,6 +154,7 @@ export function LabeledInput({
   editable?: boolean;
   maxLength?: number;
 }) {
+  const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const floated = focused || value.length > 0;
 
@@ -155,17 +163,17 @@ export function LabeledInput({
       <View
         className="relative justify-center rounded-2xl"
         style={[
-          INPUT_STYLE,
+          theme.inputStyle,
           { height: 56 },
           !editable ? { opacity: 0.65 } : null,
-          focused || error ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+          focused || error ? { borderColor: theme.charcoal, borderWidth: 1.5 } : null,
         ]}
       >
         <FloatingLabel label={label} floated={floated} />
         <TextInput
           className="h-full px-4 text-[14px]"
           style={{
-            color: "#121212",
+            color: theme.ink,
             paddingTop: 22,
             paddingBottom: 6,
           }}
@@ -182,7 +190,7 @@ export function LabeledInput({
         />
       </View>
       {error ? (
-        <Text className="mt-1 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+        <Text className="mt-1 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
           {error}
         </Text>
       ) : null}
@@ -208,6 +216,7 @@ export function PasswordInput({
   onFocus?: () => void;
   onBlur?: () => void;
 }) {
+  const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const floated = focused || value.length > 0;
@@ -217,17 +226,17 @@ export function PasswordInput({
       <View
         className="relative flex-row items-center rounded-2xl pr-2"
         style={[
-          INPUT_STYLE,
+          theme.inputStyle,
           { height: 56 },
           !editable ? { opacity: 0.65 } : null,
-          focused || error ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+          focused || error ? { borderColor: theme.charcoal, borderWidth: 1.5 } : null,
         ]}
       >
         <FloatingLabel label={label} floated={floated} />
         <TextInput
           className="h-full flex-1 pl-4 pr-2 text-[14px]"
           style={{
-            color: "#121212",
+            color: theme.ink,
             paddingTop: 22,
             paddingBottom: 6,
           }}
@@ -254,14 +263,14 @@ export function PasswordInput({
           className="h-9 w-9 items-center justify-center rounded-xl active:opacity-70"
         >
           {visible ? (
-            <EyeOff size={18} color="#50605a" strokeWidth={2} />
+            <EyeOff size={18} color={theme.muted} strokeWidth={2} />
           ) : (
-            <Eye size={18} color="#50605a" strokeWidth={2} />
+            <Eye size={18} color={theme.muted} strokeWidth={2} />
           )}
         </Pressable>
       </View>
       {error ? (
-        <Text className="mt-1 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+        <Text className="mt-1 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
           {error}
         </Text>
       ) : null}
@@ -270,6 +279,7 @@ export function PasswordInput({
 }
 
 export function PasswordStrengthMeter({ password }: { password: string }) {
+  const theme = useTheme();
   const passwordChecks = getPasswordChecks(password);
   const passwordStrength = getPasswordStrength(password);
 
@@ -289,23 +299,23 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
     <View
       className="mb-4 rounded-2xl p-3.5"
       style={{
-        backgroundColor: "rgba(235, 241, 237, 0.85)",
+        backgroundColor: theme.cardBgStrong,
         borderWidth: 1,
-        borderColor: "rgba(129, 147, 138, 0.45)",
+        borderColor: hexToRgba(theme.slate, 0.45),
       }}
     >
       <View className="mb-2 flex-row items-center justify-between">
-        <Text className="text-[11.5px] font-semibold" style={{ color: "#50605a" }}>
+        <Text className="text-[11.5px] font-semibold" style={{ color: theme.muted }}>
           Password strength
         </Text>
-        <Text className="text-[11.5px] font-extrabold" style={{ color: "#121212" }}>
+        <Text className="text-[11.5px] font-extrabold" style={{ color: theme.ink }}>
           {password ? passwordStrength.label : "Enter password"}
         </Text>
       </View>
 
       <View
         className="mb-3 h-1.5 w-full overflow-hidden rounded-full"
-        style={{ backgroundColor: "rgba(129, 147, 138, 0.35)" }}
+        style={{ backgroundColor: hexToRgba(theme.slate, 0.35) }}
       >
         <Animated.View
           className="h-full rounded-full"
@@ -321,14 +331,14 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
               style={{
                 backgroundColor: check.passed ? "#2E9E5B" : "transparent",
                 borderWidth: check.passed ? 0 : 1.5,
-                borderColor: "#81938a",
+                borderColor: theme.slate,
               }}
             >
-              {check.passed ? <Check size={11} color="#ebf1ed" strokeWidth={3} /> : null}
+              {check.passed ? <Check size={11} color={theme.surface} strokeWidth={3} /> : null}
             </View>
             <Text
               className="text-[12px] font-medium"
-              style={{ color: check.passed ? "#121212" : "#50605a" }}
+              style={{ color: check.passed ? theme.ink : theme.muted }}
             >
               {check.label}
             </Text>
@@ -346,6 +356,7 @@ export function StatusBanner({
   tone: "error" | "success" | "info";
   message: string;
 }) {
+  const theme = useTheme();
   const isError = tone === "error";
   const isSuccess = tone === "success";
   return (
@@ -353,20 +364,20 @@ export function StatusBanner({
       className="mb-3.5 flex-row items-start gap-2.5 rounded-2xl px-3.5 py-3"
       style={{
         backgroundColor: isError
-          ? "rgba(45, 46, 43, 0.12)"
+          ? hexToRgba(theme.charcoal, 0.12)
           : isSuccess
-            ? "rgba(185, 202, 190, 0.55)"
-            : "rgba(235, 241, 237, 0.65)",
+            ? hexToRgba(theme.mid, 0.55)
+            : hexToRgba(theme.surface, 0.65),
         borderWidth: 1,
-        borderColor: isError ? "#2d2e2b" : "#81938a",
+        borderColor: isError ? theme.charcoal : theme.slate,
       }}
     >
       {isSuccess ? (
-        <CheckCircle2 size={16} color="#121212" strokeWidth={2.2} style={{ marginTop: 1 }} />
+        <CheckCircle2 size={16} color={theme.ink} strokeWidth={2.2} style={{ marginTop: 1 }} />
       ) : (
-        <AlertCircle size={16} color="#2d2e2b" strokeWidth={2.2} style={{ marginTop: 1 }} />
+        <AlertCircle size={16} color={theme.charcoal} strokeWidth={2.2} style={{ marginTop: 1 }} />
       )}
-      <Text className="flex-1 text-[12px] font-semibold leading-4" style={{ color: "#121212" }}>
+      <Text className="flex-1 text-[12px] font-semibold leading-4" style={{ color: theme.ink }}>
         {message}
       </Text>
     </View>
@@ -384,6 +395,7 @@ export function PrimaryButton({
   loading?: boolean;
   disabled?: boolean;
 }) {
+  const theme = useTheme();
   const isInactive = disabled || loading;
   return (
     <Pressable
@@ -392,12 +404,12 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       className="min-h-[50px] items-center justify-center rounded-2xl px-5 py-3 active:opacity-85"
-      style={{ backgroundColor: isInactive ? "#81938a" : "#2d2e2b" }}
+      style={{ backgroundColor: isInactive ? theme.slate : theme.charcoal }}
     >
       {loading ? (
-        <ActivityIndicator color="#ebf1ed" size="small" />
+        <ActivityIndicator color={theme.surface} size="small" />
       ) : (
-        <Text className="text-[14px] font-extrabold" style={{ color: "#ebf1ed" }}>
+        <Text className="text-[14px] font-extrabold" style={{ color: theme.surface }}>
           {label}
         </Text>
       )}

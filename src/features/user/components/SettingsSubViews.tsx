@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useCallback, useEffect, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import Animated, {
   Easing,
@@ -8,14 +10,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import * as ImagePicker from "expo-image-picker";
-import { Calendar, Camera, ChevronDown, Search, Undo2, X } from "lucide-react-native";
+import { Calendar, Camera, Check, ChevronDown, Search, Undo2, X } from "lucide-react-native";
+import { APP_THEMES } from "../../../theme/themes";
 import { useAuth } from "../context/AuthContext";
 import { isHardwareSecureStorageAvailable } from "../services/secureStorage";
 import DobCalendarModal from "./DobCalendarModal";
 import {
-  FROSTED_CARD_STYLE,
   FloatingLabel,
-  INPUT_STYLE,
   LabeledInput,
   PrimaryButton,
   StatusBanner,
@@ -92,6 +93,7 @@ export function EditProfileView({
   onOpenSignIn: () => void;
   onSaveSuccess?: () => void;
 }) {
+  const theme = useTheme();
   const { user, status, updateProfile } = useAuth();
   const [firstNameDraft, setFirstNameDraft] = useState(user?.firstName ?? "");
   const [lastNameDraft, setLastNameDraft] = useState(user?.lastName ?? "");
@@ -188,13 +190,13 @@ export function EditProfileView({
         </Text>
       </View>
 
-      <View className="rounded-[26px] p-5" style={FROSTED_CARD_STYLE}>
+      <View className="rounded-[26px] p-5" style={theme.frostedCard}>
         {status !== "authenticated" || !user ? (
           <View className="items-center py-4">
             <Text className="text-center text-[15px] font-bold" style={{ color: "#121212" }}>
               Browsing as a Guest
             </Text>
-            <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
+            <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: theme.muted }}>
               Sign in or sign up to edit your name, email, and avatar style.
             </Text>
             <View className="w-full">
@@ -217,9 +219,9 @@ export function EditProfileView({
                   accessibilityLabel="Upload profile photo"
                   className="flex-row items-center gap-1.5 rounded-xl px-3.5 py-2 active:opacity-80"
                   style={{
-                    backgroundColor: "#b9cabe",
+                    backgroundColor: theme.mid,
                     borderWidth: 1,
-                    borderColor: "#81938a",
+                    borderColor: theme.slate,
                   }}
                 >
                   <Camera size={14} color="#121212" strokeWidth={2.2} />
@@ -234,12 +236,12 @@ export function EditProfileView({
                     accessibilityLabel="Remove profile photo"
                     className="rounded-xl px-3 py-2 active:opacity-75"
                     style={{
-                      backgroundColor: "rgba(235, 241, 237, 0.7)",
+                      backgroundColor: hexToRgba(theme.surface, 0.7),
                       borderWidth: 1,
-                      borderColor: "#81938a",
+                      borderColor: theme.slate,
                     }}
                   >
-                    <Text className="text-[12px] font-bold" style={{ color: "#50605a" }}>
+                    <Text className="text-[12px] font-bold" style={{ color: theme.muted }}>
                       Remove
                     </Text>
                   </Pressable>
@@ -287,9 +289,9 @@ export function EditProfileView({
                 accessibilityLabel="Select date of birth"
                 className="relative flex-row items-center justify-between rounded-2xl px-4 active:opacity-80"
                 style={[
-                  INPUT_STYLE,
+                  theme.inputStyle,
                   { height: 56 },
-                  dobModalOpen ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+                  dobModalOpen ? { borderColor: theme.charcoal, borderWidth: 1.5 } : null,
                 ]}
               >
                 <FloatingLabel label="Date of birth (optional)" floated={Boolean(dobDraft) || dobModalOpen} />
@@ -302,7 +304,7 @@ export function EditProfileView({
                 >
                   {dobDraft ? formatDobDisplay(dobDraft) : ""}
                 </Text>
-                <Calendar size={18} color="#2d2e2b" strokeWidth={2.2} />
+                <Calendar size={18} color={theme.charcoal} strokeWidth={2.2} />
               </Pressable>
             </View>
 
@@ -330,7 +332,7 @@ export function EditProfileView({
                       accessibilityLabel={`Country code ${selectedCountry.name} ${selectedCountry.code}`}
                       className="flex-row items-center gap-1.5 rounded-2xl px-3 active:opacity-80"
                       style={[
-                        INPUT_STYLE,
+                        theme.inputStyle,
                         { height: 56 },
                         countryPickerOpen ? { opacity: 0 } : null,
                       ]}
@@ -339,15 +341,15 @@ export function EditProfileView({
                       <Text className="text-[13.5px] font-bold" style={{ color: "#121212" }}>
                         {selectedCountry.code}
                       </Text>
-                      <ChevronDown size={14} color="#50605a" strokeWidth={2.3} />
+                      <ChevronDown size={14} color={theme.muted} strokeWidth={2.3} />
                     </Pressable>
                   </View>
                   <View
                     className="relative flex-1 justify-center rounded-2xl"
                     style={[
-                      INPUT_STYLE,
+                      theme.inputStyle,
                       { height: 56 },
-                      phoneFocused ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+                      phoneFocused ? { borderColor: theme.charcoal, borderWidth: 1.5 } : null,
                     ]}
                   >
                     <FloatingLabel
@@ -385,9 +387,9 @@ export function EditProfileView({
                       left: 0,
                       width: countryTriggerWidth > 0 ? countryTriggerWidth : undefined,
                       zIndex: 50,
-                      backgroundColor: "#ebf1ed",
+                      backgroundColor: theme.surface,
                       borderWidth: 1,
-                      borderColor: "#81938a",
+                      borderColor: theme.slate,
                       shadowColor: "#121212",
                       shadowOpacity: 0.16,
                       shadowRadius: 12,
@@ -404,7 +406,7 @@ export function EditProfileView({
                       {filteredCountries.length === 0 ? (
                         <Text
                           className="px-2 py-3 text-center text-[12px]"
-                          style={{ color: "#50605a" }}
+                          style={{ color: theme.muted }}
                         >
                           None
                         </Text>
@@ -424,7 +426,7 @@ export function EditProfileView({
                               className="flex-row items-center justify-center gap-1.5 px-2.5 py-2.5 active:opacity-75"
                               style={
                                 isSelected
-                                  ? { backgroundColor: "rgba(185, 202, 190, 0.55)" }
+                                  ? { backgroundColor: hexToRgba(theme.mid, 0.55) }
                                   : undefined
                               }
                             >
@@ -445,10 +447,10 @@ export function EditProfileView({
                       style={{
                         height: 56,
                         borderTopWidth: 1,
-                        borderTopColor: "rgba(129, 147, 138, 0.35)",
+                        borderTopColor: hexToRgba(theme.slate, 0.35),
                       }}
                     >
-                      <Search size={14} color="#50605a" strokeWidth={2.2} />
+                      <Search size={14} color={theme.muted} strokeWidth={2.2} />
                       <TextInput
                         autoFocus
                         className="flex-1 py-2 text-[13px]"
@@ -456,7 +458,7 @@ export function EditProfileView({
                         value={countrySearch}
                         onChangeText={(text) => setCountrySearch(text.replace(/[^0-9]/g, ""))}
                         placeholder="Search"
-                        placeholderTextColor="#50605a"
+                        placeholderTextColor={theme.muted}
                         keyboardType="number-pad"
                         maxLength={4}
                         accessibilityLabel="Search country code number"
@@ -468,7 +470,7 @@ export function EditProfileView({
                           accessibilityLabel="Clear search"
                           className="h-5 w-5 items-center justify-center active:opacity-60"
                         >
-                          <X size={12} color="#50605a" strokeWidth={2.2} />
+                          <X size={12} color={theme.muted} strokeWidth={2.2} />
                         </Pressable>
                       ) : null}
                     </View>
@@ -494,6 +496,7 @@ export function EditProfileView({
 
 /** Frame 2 — Accordion Settings screen with Notifications expanded by default. */
 export default function SettingsView({ onBack }: { onBack: () => void }) {
+  const theme = useTheme();
   const { status, preferences, updatePreferences, isRemoteAuth } = useAuth();
   const [openSection, setOpenSection] = useState<AccordionSection | null>("notifications");
 
@@ -528,7 +531,7 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         expanded={openSection === "notifications"}
         onPress={() => toggleSection("notifications")}
       >
-        <View className="rounded-[22px] px-4 py-1" style={FROSTED_CARD_STYLE}>
+        <View className="rounded-[22px] px-4 py-1" style={theme.frostedCard}>
           <PreferenceSwitchRow
             label="Goal pause reminders"
             value={preferences.goalPauseReminders}
@@ -553,22 +556,70 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         expanded={openSection === "appearance"}
         onPress={() => toggleSection("appearance")}
       >
-        <View className="rounded-[22px] p-4" style={FROSTED_CARD_STYLE}>
-          <Text className="mb-2.5 text-[11.5px] font-semibold" style={{ color: "#50605a" }}>
-            Botanical Sage palette
+        <View className="rounded-[22px] p-4" style={theme.frostedCard}>
+          <Text className="mb-2.5 text-[11.5px] font-semibold" style={{ color: theme.muted }}>
+            Choose a theme
           </Text>
-          <View className="mb-3 flex-row gap-2">
-            {["#ebf1ed", "#b9cabe", "#81938a", "#50605a", "#2d2e2b", "#121212"].map((hex) => (
-              <View
-                key={hex}
-                className="h-8 flex-1 rounded-xl"
-                style={{
-                  backgroundColor: hex,
-                  borderWidth: 1,
-                  borderColor: "rgba(18, 18, 18, 0.12)",
-                }}
-              />
-            ))}
+          <View className="mb-3 gap-2">
+            {APP_THEMES.map((t) => {
+              const isActive = (preferences.themeId ?? "sage") === t.id;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => void updatePreferences({ themeId: t.id })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
+                  accessibilityLabel={`${t.name} theme${t.isDefault ? ", default" : ""}`}
+                  className="rounded-2xl p-2.5 active:opacity-80"
+                  style={{
+                    backgroundColor: isActive
+                      ? hexToRgba(theme.surface, 0.85)
+                      : hexToRgba(theme.surface, 0.35),
+                    borderWidth: isActive ? 1.5 : 1,
+                    borderColor: isActive ? t.charcoal : hexToRgba(theme.slate, 0.35),
+                  }}
+                >
+                  <View className="mb-2 flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2">
+                      <Text className="text-[13px] font-bold" style={{ color: "#121212" }}>
+                        {t.name}
+                      </Text>
+                      {t.isDefault ? (
+                        <View
+                          className="rounded-full px-2 py-0.5"
+                          style={{ backgroundColor: hexToRgba(theme.mid, 0.65) }}
+                        >
+                          <Text className="text-[9.5px] font-bold" style={{ color: "#121212" }}>
+                            Default
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {isActive ? (
+                      <View
+                        className="h-5 w-5 items-center justify-center rounded-full"
+                        style={{ backgroundColor: t.charcoal }}
+                      >
+                        <Check size={12} color={theme.surface} strokeWidth={3} />
+                      </View>
+                    ) : null}
+                  </View>
+                  <View className="flex-row gap-1.5">
+                    {t.swatches.map((hex) => (
+                      <View
+                        key={hex}
+                        className="h-5 flex-1 rounded-lg"
+                        style={{
+                          backgroundColor: hex,
+                          borderWidth: 1,
+                          borderColor: "rgba(18, 18, 18, 0.12)",
+                        }}
+                      />
+                    ))}
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
           <PreferenceSwitchRow
             label="Compact card spacing"
@@ -589,7 +640,7 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         expanded={openSection === "privacy"}
         onPress={() => toggleSection("privacy")}
       >
-        <View className="rounded-[22px] px-4 py-1.5" style={FROSTED_CARD_STYLE}>
+        <View className="rounded-[22px] px-4 py-1.5" style={theme.frostedCard}>
           <InfoRow label="Account status" value={status === "authenticated" ? "Signed in" : "Guest"} />
           <InfoRow label="Auth mode" value={isRemoteAuth ? "Remote API (TLS)" : "Local in-memory"} />
           <InfoRow
@@ -606,20 +657,20 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         expanded={openSection === "help"}
         onPress={() => toggleSection("help")}
       >
-        <View className="rounded-[22px] px-4 py-2" style={FROSTED_CARD_STYLE}>
+        <View className="rounded-[22px] px-4 py-2" style={theme.frostedCard}>
           {FAQ_ITEMS.map((item, idx) => (
             <View
               key={item.q}
               className="py-2.5"
               style={{
                 borderBottomWidth: idx === FAQ_ITEMS.length - 1 ? 0 : 1,
-                borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                borderBottomColor: hexToRgba(theme.slate, 0.3),
               }}
             >
               <Text className="text-[12.5px] font-bold" style={{ color: "#121212" }}>
                 {item.q}
               </Text>
-              <Text className="mt-1 text-[11.5px] leading-4" style={{ color: "#50605a" }}>
+              <Text className="mt-1 text-[11.5px] leading-4" style={{ color: theme.muted }}>
                 {item.a}
               </Text>
             </View>
@@ -632,7 +683,7 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         expanded={openSection === "about"}
         onPress={() => toggleSection("about")}
       >
-        <View className="rounded-[22px] px-4 py-1.5" style={FROSTED_CARD_STYLE}>
+        <View className="rounded-[22px] px-4 py-1.5" style={theme.frostedCard}>
           <InfoRow label="App" value="Daymark Mobile" />
           <InfoRow label="Version" value="1.0.0" />
           <InfoRow label="Framework" value="Expo SDK 58" />
@@ -654,6 +705,7 @@ function AccordionItem({
   onPress: () => void;
   children: React.ReactNode;
 }) {
+  const theme = useTheme();
   const spread = useSharedValue(0);
   const pulseOpacity = useSharedValue(0);
   const progress = useSharedValue(expanded ? 1 : 0);
@@ -723,7 +775,7 @@ function AccordionItem({
               bottom: 0,
               left: 0,
               right: 0,
-              backgroundColor: "rgba(129, 147, 138, 0.42)",
+              backgroundColor: hexToRgba(theme.slate, 0.42),
             },
             rippleStyle,
           ]}
@@ -732,7 +784,7 @@ function AccordionItem({
           {title}
         </Text>
         <Animated.View style={chevronStyle}>
-          <ChevronDown size={19} color={expanded ? "#2d2e2b" : "#50605a"} strokeWidth={2.2} />
+          <ChevronDown size={19} color={expanded ? theme.charcoal : theme.muted} strokeWidth={2.2} />
         </Animated.View>
       </Pressable>
 
@@ -770,12 +822,13 @@ function PreferenceSwitchRow({
   onValueChange: (value: boolean) => void;
   last?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <View
       className="flex-row items-center justify-between py-3"
       style={{
         borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: "rgba(129, 147, 138, 0.28)",
+        borderBottomColor: hexToRgba(theme.slate, 0.28),
       }}
     >
       <Text className="flex-1 pr-3 text-[13.5px] font-medium" style={{ color: "#121212" }}>
@@ -784,8 +837,8 @@ function PreferenceSwitchRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: "#81938a", true: "#2d2e2b" }}
-        thumbColor="#ebf1ed"
+        trackColor={{ false: theme.slate, true: theme.charcoal }}
+        thumbColor={theme.surface}
         accessibilityLabel={label}
       />
     </View>
@@ -801,15 +854,16 @@ function InfoRow({
   value: string;
   last?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <View
       className="flex-row items-center justify-between py-2.5"
       style={{
         borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: "rgba(129, 147, 138, 0.28)",
+        borderBottomColor: hexToRgba(theme.slate, 0.28),
       }}
     >
-      <Text className="text-[12.5px] font-medium" style={{ color: "#50605a" }}>
+      <Text className="text-[12.5px] font-medium" style={{ color: theme.muted }}>
         {label}
       </Text>
       <Text className="text-[12.5px] font-bold" style={{ color: "#121212" }}>

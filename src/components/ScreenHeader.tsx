@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import { Text, View } from "react-native";
 import { useAuth } from "../features/user/context/AuthContext";
 import { UserAvatar } from "../features/user/components/AuthFormFields";
+import { useTheme } from "../theme/useTheme";
 
 interface ScreenHeaderProps {
   title: string;
@@ -11,6 +12,7 @@ interface ScreenHeaderProps {
 
 function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
   const { user } = useAuth();
+  const theme = useTheme();
 
   return (
     <View className="flex-row items-center justify-between px-5 pb-4 pt-5">
@@ -24,10 +26,10 @@ function ScreenHeader({ title, subtitle, right }: ScreenHeaderProps) {
           />
         </View>
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-[23px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+          <Text numberOfLines={1} className="text-[23px] font-extrabold tracking-tight" style={{ color: theme.ink }}>
             {title}
           </Text>
-          <Text numberOfLines={1} className="mt-0.5 text-[12px]" style={{ color: "#50605a" }}>
+          <Text numberOfLines={1} className="mt-0.5 text-[12px]" style={{ color: theme.muted }}>
             {subtitle}
           </Text>
         </View>

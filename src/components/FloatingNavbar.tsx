@@ -12,6 +12,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { BookOpen, CheckSquare2, CircleUserRound, House, Target } from "lucide-react-native";
 
+import { useAuth } from "../features/user/context/AuthContext";
+import { getThemeById } from "../theme/themes";
+
 export type NavTab = "tasks" | "goals" | "home" | "diary" | "user";
 
 interface NavItemConfig {
@@ -162,6 +165,8 @@ interface FloatingNavbarProps {
 }
 
 function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
+  const { preferences } = useAuth();
+  const theme = getThemeById(preferences.themeId);
   const [barWidth, setBarWidth] = useState(() =>
     Math.round(Dimensions.get("window").width * 0.94),
   );
@@ -186,7 +191,11 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
   return (
     <View style={styles.dock}>
       <View style={styles.navbarContainer} onLayout={handleLayout}>
-        <NavbarBackground width={barWidth} activeCenterX={activeCenterX} />
+        <NavbarBackground
+          width={barWidth}
+          activeCenterX={activeCenterX}
+          surfaceColor={theme.gradientTop}
+        />
         <View style={styles.navigationRow}>
           {NAV_ITEMS.map((item, index) => (
             <NavTabItem
@@ -194,6 +203,8 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
               item={item}
               targetCenterX={layout.centers[index]}
               selected={activeTab === item.key}
+              activeCircleColor={theme.gradientMid}
+              mutedColor={theme.muted}
               onPress={onSelectTab}
             />
           ))}
@@ -206,11 +217,13 @@ function FloatingNavbar({ activeTab, onSelectTab }: FloatingNavbarProps) {
 interface NavbarBackgroundProps {
   width: number;
   activeCenterX: SharedValue<number>;
+  surfaceColor: string;
 }
 
 const NavbarBackground = memo(function NavbarBackground({
   width,
   activeCenterX,
+  surfaceColor,
 }: NavbarBackgroundProps) {
   const notchCutoutProps = useAnimatedProps(() => ({
     d: width > 0 ? buildNotchCutoutPath(activeCenterX.value) : "",
@@ -260,7 +273,7 @@ const NavbarBackground = memo(function NavbarBackground({
           height={BAR_HEIGHT}
           rx={CORNER_RADIUS}
           ry={CORNER_RADIUS}
-          fill={COLORS.surface}
+          fill={surfaceColor}
           mask="url(#navbar-pill-mask)"
         />
       </Svg>
@@ -272,6 +285,8 @@ interface NavTabItemProps {
   item: NavItemConfig;
   targetCenterX: number;
   selected: boolean;
+  activeCircleColor: string;
+  mutedColor: string;
   onPress: (tab: NavTab) => void;
 }
 
@@ -279,6 +294,8 @@ const NavTabItem = memo(function NavTabItem({
   item,
   targetCenterX,
   selected,
+  activeCircleColor,
+  mutedColor,
   onPress,
 }: NavTabItemProps) {
   const Icon = item.icon;
@@ -350,11 +367,15 @@ const NavTabItem = memo(function NavTabItem({
         <Animated.View style={[styles.tabInner, contentAnimatedStyle]}>
           <Animated.View
             pointerEvents="none"
-            style={[styles.activeCircle, circleAnimatedStyle]}
+            style={[
+              styles.activeCircle,
+              { backgroundColor: activeCircleColor },
+              circleAnimatedStyle,
+            ]}
           />
           <Icon
             size={selected ? 22 : 20}
-            color={selected ? COLORS.emerald : COLORS.muted}
+            color={selected ? COLORS.emerald : mutedColor}
             strokeWidth={selected ? 2.25 : 1.9}
           />
           {selected ? (

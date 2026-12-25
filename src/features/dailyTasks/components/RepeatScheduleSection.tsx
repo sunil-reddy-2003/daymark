@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useMemo, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Modal, Pressable, Text, View } from "react-native";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { RepeatFrequency, TaskRepeatRule } from "../types/task";
@@ -79,6 +81,7 @@ export default function RepeatScheduleSection({
   onChange,
   validationError,
 }: RepeatScheduleSectionProps) {
+  const theme = useTheme();
   const [optionsModalOpen, setOptionsModalOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [draft, setDraft] = useState<TaskRepeatRule>(value);
@@ -198,14 +201,14 @@ export default function RepeatScheduleSection({
         accessibilityLabel={`Repeat: ${formatTriggerLabel(value)}`}
         className="self-start rounded-xl px-3.5 py-2 active:opacity-80"
         style={{
-          backgroundColor: value.frequency === "none" ? "#b9cabe" : "#2d2e2b",
+          backgroundColor: value.frequency === "none" ? theme.mid : theme.charcoal,
           borderWidth: 1,
-          borderColor: value.frequency === "none" ? "#81938a" : "#2d2e2b",
+          borderColor: value.frequency === "none" ? theme.slate : theme.charcoal,
         }}
       >
         <Text
           className="text-[12px] font-bold"
-          style={{ color: value.frequency === "none" ? "#121212" : "#ebf1ed" }}
+          style={{ color: value.frequency === "none" ? "#121212" : theme.surface }}
         >
           {formatTriggerLabel(value)}
         </Text>
@@ -213,13 +216,13 @@ export default function RepeatScheduleSection({
 
       {/* Summary line shown beneath the trigger when repeating */}
       {summaryText ? (
-        <Text className="mt-1.5 px-0.5 text-[11.5px] font-medium" style={{ color: "#50605a" }}>
+        <Text className="mt-1.5 px-0.5 text-[11.5px] font-medium" style={{ color: theme.muted }}>
           {summaryText}
         </Text>
       ) : null}
 
       {validationError ? (
-        <Text className="mt-1.5 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+        <Text className="mt-1.5 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
           {validationError}
         </Text>
       ) : null}
@@ -244,9 +247,9 @@ export default function RepeatScheduleSection({
           <View
             className="w-full max-w-[320px] rounded-[24px] px-5 py-4"
             style={{
-              backgroundColor: "#ebf1ed",
+              backgroundColor: theme.surface,
               borderWidth: 1,
-              borderColor: "#81938a",
+              borderColor: theme.slate,
             }}
           >
             <Text className="mb-2 text-[16px] font-extrabold" style={{ color: "#121212" }}>
@@ -265,17 +268,17 @@ export default function RepeatScheduleSection({
                   className="flex-row items-center gap-3.5 py-3.5 active:opacity-75"
                   style={{
                     borderBottomWidth: isLast ? 0 : 1,
-                    borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                    borderBottomColor: hexToRgba(theme.slate, 0.3),
                   }}
                 >
                   <View
                     className="h-5 w-5 items-center justify-center rounded-full border-2"
-                    style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
+                    style={{ borderColor: selected ? theme.charcoal : theme.slate }}
                   >
                     {selected ? (
                       <View
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: "#2d2e2b" }}
+                        style={{ backgroundColor: theme.charcoal }}
                       />
                     ) : null}
                   </View>
@@ -312,16 +315,16 @@ export default function RepeatScheduleSection({
           <View
             className="w-full max-w-[400px] rounded-[24px] px-3.5 py-5"
             style={{
-              backgroundColor: "#ebf1ed",
+              backgroundColor: theme.surface,
               borderWidth: 1,
-              borderColor: "#81938a",
+              borderColor: theme.slate,
             }}
           >
             <Text className="text-[16px] font-extrabold" style={{ color: "#121212" }}>
               Custom
             </Text>
 
-            <Text className="mb-1.5 mt-3 text-[11px] font-bold" style={{ color: "#50605a" }}>
+            <Text className="mb-1.5 mt-3 text-[11px] font-bold" style={{ color: theme.muted }}>
               Days
             </Text>
             <View className="flex-row" style={{ gap: 3 }}>
@@ -337,9 +340,9 @@ export default function RepeatScheduleSection({
                   alignItems: "center",
                   justifyContent: "center",
                   borderRadius: 9,
-                  backgroundColor: allDaysSelected ? "#2d2e2b" : "#b9cabe",
+                  backgroundColor: allDaysSelected ? theme.charcoal : theme.mid,
                   borderWidth: 1,
-                  borderColor: allDaysSelected ? "#2d2e2b" : "#81938a",
+                  borderColor: allDaysSelected ? theme.charcoal : theme.slate,
                 }}
                 className="active:opacity-80"
               >
@@ -350,7 +353,7 @@ export default function RepeatScheduleSection({
                   style={{
                     fontSize: 10.5,
                     fontWeight: "700",
-                    color: allDaysSelected ? "#ebf1ed" : "#121212",
+                    color: allDaysSelected ? theme.surface : "#121212",
                   }}
                 >
                   All
@@ -372,9 +375,9 @@ export default function RepeatScheduleSection({
                       alignItems: "center",
                       justifyContent: "center",
                       borderRadius: 9,
-                      backgroundColor: selected ? "#2d2e2b" : "#b9cabe",
+                      backgroundColor: selected ? theme.charcoal : theme.mid,
                       borderWidth: 1,
-                      borderColor: selected ? "#2d2e2b" : "#81938a",
+                      borderColor: selected ? theme.charcoal : theme.slate,
                     }}
                     className="active:opacity-80"
                   >
@@ -385,7 +388,7 @@ export default function RepeatScheduleSection({
                       style={{
                         fontSize: 10.5,
                         fontWeight: "700",
-                        color: selected ? "#ebf1ed" : "#121212",
+                        color: selected ? theme.surface : "#121212",
                       }}
                     >
                       {item.label}
@@ -402,12 +405,12 @@ export default function RepeatScheduleSection({
                 accessibilityLabel="Pick from date"
                 className="flex-1 rounded-xl px-3.5 py-2.5 active:opacity-80"
                 style={{
-                  backgroundColor: "#b9cabe",
+                  backgroundColor: theme.mid,
                   borderWidth: 1,
-                  borderColor: "#81938a",
+                  borderColor: theme.slate,
                 }}
               >
-                <Text className="text-[9.5px] font-semibold" style={{ color: "#50605a" }}>
+                <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   From
                 </Text>
                 <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
@@ -421,12 +424,12 @@ export default function RepeatScheduleSection({
                 accessibilityLabel="Pick to date"
                 className="flex-1 rounded-xl px-3.5 py-2.5 active:opacity-80"
                 style={{
-                  backgroundColor: "#b9cabe",
+                  backgroundColor: theme.mid,
                   borderWidth: 1,
-                  borderColor: draft.endDate < draft.startDate ? "#2d2e2b" : "#81938a",
+                  borderColor: draft.endDate < draft.startDate ? theme.charcoal : theme.slate,
                 }}
               >
-                <Text className="text-[9.5px] font-semibold" style={{ color: "#50605a" }}>
+                <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   To
                 </Text>
                 <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
@@ -436,7 +439,7 @@ export default function RepeatScheduleSection({
             </View>
 
             {customError ? (
-              <Text className="mt-2 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+              <Text className="mt-2 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
                 {customError}
               </Text>
             ) : null}
@@ -447,9 +450,9 @@ export default function RepeatScheduleSection({
                 accessibilityRole="button"
                 accessibilityLabel="Done"
                 className="min-w-[88px] items-center justify-center rounded-xl px-5 py-2.5 active:opacity-85"
-                style={{ backgroundColor: "#2d2e2b" }}
+                style={{ backgroundColor: theme.charcoal }}
               >
-                <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+                <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
                   Done
                 </Text>
               </Pressable>
@@ -478,9 +481,9 @@ export default function RepeatScheduleSection({
           <View
             className="rounded-[24px] p-4"
             style={{
-              backgroundColor: "#ebf1ed",
+              backgroundColor: theme.surface,
               borderWidth: 1,
-              borderColor: "#81938a",
+              borderColor: theme.slate,
             }}
           >
             <View className="mb-3 flex-row items-center justify-between">
@@ -490,10 +493,10 @@ export default function RepeatScheduleSection({
                 accessibilityRole="button"
                 accessibilityLabel="Previous month"
               >
-                <ChevronLeft size={21} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronLeft size={21} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
               <View className="items-center">
-                <Text className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "#50605a" }}>
+                <Text className="text-[10px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
                   {pickerTarget === "start" ? "From date" : "To date"}
                 </Text>
                 <Text className="text-[16px] font-extrabold" style={{ color: "#121212" }}>
@@ -506,7 +509,7 @@ export default function RepeatScheduleSection({
                 accessibilityRole="button"
                 accessibilityLabel="Next month"
               >
-                <ChevronRight size={21} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronRight size={21} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
             </View>
 
@@ -515,7 +518,7 @@ export default function RepeatScheduleSection({
                 <Text
                   key={`${day}-${idx}`}
                   className="py-1.5 text-center text-[10px] font-bold"
-                  style={{ flex: 1, color: idx === 0 ? "#B24C43" : "#50605a" }}
+                  style={{ flex: 1, color: idx === 0 ? "#B24C43" : theme.muted }}
                 >
                   {day}
                 </Text>
@@ -541,11 +544,11 @@ export default function RepeatScheduleSection({
                     >
                       <View
                         className="h-8 w-8 items-center justify-center rounded-full"
-                        style={{ backgroundColor: selected ? "#2d2e2b" : "transparent" }}
+                        style={{ backgroundColor: selected ? theme.charcoal : "transparent" }}
                       >
                         <Text
                           className="text-[12.5px] font-semibold"
-                          style={{ color: selected ? "#ebf1ed" : isSunday ? "#B24C43" : "#121212" }}
+                          style={{ color: selected ? theme.surface : isSunday ? "#B24C43" : "#121212" }}
                         >
                           {day}
                         </Text>
@@ -560,7 +563,7 @@ export default function RepeatScheduleSection({
               <Pressable
                 onPress={() => setPickerTarget(null)}
                 className="rounded-xl px-4 py-2 active:opacity-80"
-                style={{ backgroundColor: "#b9cabe" }}
+                style={{ backgroundColor: theme.mid }}
               >
                 <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
                   Close

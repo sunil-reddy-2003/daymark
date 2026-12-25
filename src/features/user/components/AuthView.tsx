@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { LayoutChangeEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -15,7 +17,6 @@ import {
   validatePassword,
 } from "../services/authService";
 import {
-  FROSTED_CARD_STYLE,
   LabeledInput,
   PasswordInput,
   PasswordStrengthMeter,
@@ -35,6 +36,7 @@ interface AuthViewProps {
 const SEGMENT_PADDING = 4;
 
 export default function AuthView({ mode, onModeChange, onSuccess, onBack }: AuthViewProps) {
+  const theme = useTheme();
   const { signIn, signUp, requestPasswordReset } = useAuth();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -267,7 +269,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         onLayout={handleSwitchLayout}
         className="relative mb-6 flex-row rounded-full"
         style={{
-          ...FROSTED_CARD_STYLE,
+          ...theme.frostedCard,
           padding: SEGMENT_PADDING,
         }}
       >
@@ -282,7 +284,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
                 left: SEGMENT_PADDING,
                 width: tabWidth,
                 borderRadius: 999,
-                backgroundColor: "#2d2e2b",
+                backgroundColor: theme.charcoal,
               },
               pillStyle,
             ]}
@@ -296,7 +298,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         >
           <Text
             className="text-[13px] font-extrabold"
-            style={{ color: !isSignUp ? "#ebf1ed" : "#2d2e2b" }}
+            style={{ color: !isSignUp ? theme.surface : theme.charcoal }}
           >
             Sign in
           </Text>
@@ -309,7 +311,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         >
           <Text
             className="text-[13px] font-extrabold"
-            style={{ color: isSignUp ? "#ebf1ed" : "#2d2e2b" }}
+            style={{ color: isSignUp ? theme.surface : theme.charcoal }}
           >
             Sign up
           </Text>
@@ -326,7 +328,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               ? "Sign Up"
               : "Sign In"}
         </Text>
-        <Text className="mt-1 text-[13px]" style={{ color: "#50605a" }}>
+        <Text className="mt-1 text-[13px]" style={{ color: theme.muted }}>
           {forgotMode
             ? "Enter your email to reset your password."
             : isSignUp
@@ -344,7 +346,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
               className="min-h-[48px] flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-80"
-              style={FROSTED_CARD_STYLE}
+              style={theme.frostedCard}
             >
               <GoogleIcon />
               <Text className="text-[13px] font-bold" style={{ color: "#121212" }}>
@@ -356,7 +358,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               accessibilityRole="button"
               accessibilityLabel="Continue as guest"
               className="min-h-[48px] flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-80"
-              style={FROSTED_CARD_STYLE}
+              style={theme.frostedCard}
             >
               <UserRound size={16} color="#121212" strokeWidth={2.2} />
               <Text numberOfLines={1} className="text-[13px] font-bold" style={{ color: "#121212" }}>
@@ -366,11 +368,11 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
           </View>
 
           <View className="my-5 flex-row items-center gap-3">
-            <View className="h-[1px] flex-1" style={{ backgroundColor: "rgba(80, 96, 90, 0.3)" }} />
-            <Text className="text-[12px] font-semibold" style={{ color: "#50605a" }}>
+            <View className="h-[1px] flex-1" style={{ backgroundColor: hexToRgba(theme.muted, 0.3) }} />
+            <Text className="text-[12px] font-semibold" style={{ color: theme.muted }}>
               Or
             </Text>
-            <View className="h-[1px] flex-1" style={{ backgroundColor: "rgba(80, 96, 90, 0.3)" }} />
+            <View className="h-[1px] flex-1" style={{ backgroundColor: hexToRgba(theme.muted, 0.3) }} />
           </View>
         </>
       ) : null}
@@ -378,7 +380,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
       {infoMessage ? <StatusBanner tone="info" message={infoMessage} /> : null}
 
       {/* Form Card */}
-      <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
+      <View className="rounded-[24px] p-5" style={theme.frostedCard}>
         {isSignUp ? (
           <View className="flex-row gap-2.5">
             <View className="flex-1">
@@ -439,12 +441,12 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
                 accessibilityLabel="Forgot password"
                 className="mb-4 self-end py-0.5 active:opacity-70"
               >
-                <Text className="text-[12px] font-bold" style={{ color: "#2d2e2b" }}>
+                <Text className="text-[12px] font-bold" style={{ color: theme.charcoal }}>
                   Forgot password?
                 </Text>
               </Pressable>
             ) : (
-              <Text className="mb-3.5 -mt-1.5 text-[11px]" style={{ color: "#50605a" }}>
+              <Text className="mb-3.5 -mt-1.5 text-[11px]" style={{ color: theme.muted }}>
                 Must be at least 8 characters.
               </Text>
             )}
@@ -482,7 +484,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
       {/* Bottom quick switch link */}
       {!forgotMode ? (
         <View className="mt-5 flex-row items-center justify-center gap-1.5">
-          <Text className="text-[13px]" style={{ color: "#50605a" }}>
+          <Text className="text-[13px]" style={{ color: theme.muted }}>
             {isSignUp ? "Already have an account?" : "Don't have an account?"}
           </Text>
           <Pressable
@@ -505,7 +507,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
         style={{
           bottom: 108,
-          backgroundColor: "#2d2e2b",
+          backgroundColor: theme.charcoal,
           shadowColor: "#121212",
           shadowOpacity: 0.2,
           shadowRadius: 10,
@@ -514,7 +516,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         }}
       >
         <AlertCircle size={17} color="#D94B43" strokeWidth={2.4} />
-        <Text className="flex-1 text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+        <Text className="flex-1 text-[13px] font-semibold" style={{ color: theme.surface }}>
           {error}
         </Text>
       </View>

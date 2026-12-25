@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { ComponentRef, useCallback, useEffect, useRef, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Image, LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -31,7 +33,6 @@ import { ActivityCategory, UserRoute } from "../types/user";
 import ScreenGradientBackground from "../../../components/ScreenGradientBackground";
 import SharedActivityOverlay, { CardRect, SharedCardSnapshot } from "../components/SharedActivityOverlay";
 import {
-  FROSTED_CARD_STYLE,
   PrimaryButton,
   StatusBanner,
   UserAvatar,
@@ -86,6 +87,7 @@ export default function UserScreen({
   onRegisterBackHandler,
   onRegisterResetHandler,
 }: UserScreenProps) {
+  const theme = useTheme();
   const {
     status,
     user,
@@ -451,12 +453,12 @@ export default function UserScreen({
               accessibilityLabel="Change profile photo"
               className="absolute bottom-0 right-0 h-[26px] w-[26px] items-center justify-center rounded-full active:opacity-80"
               style={{
-                backgroundColor: "#2d2e2b",
+                backgroundColor: theme.charcoal,
                 borderWidth: 2,
-                borderColor: "#ebf1ed",
+                borderColor: theme.surface,
               }}
             >
-              <Camera size={12} color="#ebf1ed" strokeWidth={2.2} />
+              <Camera size={12} color={theme.surface} strokeWidth={2.2} />
             </Pressable>
           </View>
           <View className="mt-3.5 flex-row items-center gap-2">
@@ -469,17 +471,17 @@ export default function UserScreen({
             </Text>
             <View
               className="rounded-full px-2.5 py-0.5"
-              style={{ backgroundColor: status === "authenticated" ? "#2d2e2b" : "#b9cabe" }}
+              style={{ backgroundColor: status === "authenticated" ? theme.charcoal : theme.mid }}
             >
               <Text
                 className="text-[10px] font-bold"
-                style={{ color: status === "authenticated" ? "#ebf1ed" : "#121212" }}
+                style={{ color: status === "authenticated" ? theme.surface : "#121212" }}
               >
                 {status === "authenticated" ? "Signed in" : "Guest"}
               </Text>
             </View>
           </View>
-          <Text numberOfLines={1} className="mt-0.5 text-[13px]" style={{ color: "#50605a" }}>
+          <Text numberOfLines={1} className="mt-0.5 text-[13px]" style={{ color: theme.muted }}>
             {user ? user.email : "Using local guest workspace"}
           </Text>
 
@@ -500,11 +502,11 @@ export default function UserScreen({
         ) : null}
 
         {guestDataAvailable && !guestMigrationDismissed ? (
-          <View className="mb-5 rounded-[22px] p-4" style={FROSTED_CARD_STYLE}>
+          <View className="mb-5 rounded-[22px] p-4" style={theme.frostedCard}>
             <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
               Import guest workspace?
             </Text>
-            <Text className="mt-1 text-[12px] leading-4" style={{ color: "#50605a" }}>
+            <Text className="mt-1 text-[12px] leading-4" style={{ color: theme.muted }}>
               Copy guest tasks, goals, and streaks into your signed-in account without deleting guest data.
             </Text>
             <View className="mt-3 flex-row gap-2.5">
@@ -513,9 +515,9 @@ export default function UserScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Copy guest data"
                 className="flex-1 items-center justify-center rounded-xl py-2.5 active:opacity-85"
-                style={{ backgroundColor: "#2d2e2b" }}
+                style={{ backgroundColor: theme.charcoal }}
               >
-                <Text className="text-[12px] font-bold" style={{ color: "#ebf1ed" }}>
+                <Text className="text-[12px] font-bold" style={{ color: theme.surface }}>
                   Copy data
                 </Text>
               </Pressable>
@@ -524,7 +526,7 @@ export default function UserScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Not now"
                 className="flex-1 items-center justify-center rounded-xl py-2.5 active:opacity-80"
-                style={{ backgroundColor: "#b9cabe" }}
+                style={{ backgroundColor: theme.mid }}
               >
                 <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
                   Not now
@@ -552,7 +554,7 @@ export default function UserScreen({
           {renderCard(activityCards[4])}
         </View>
 
-        <View className="mt-5 overflow-hidden rounded-[26px]" style={FROSTED_CARD_STYLE}>
+        <View className="mt-5 overflow-hidden rounded-[26px]" style={theme.frostedCard}>
           <MenuActionRow label="Edit profile" Icon={UserRoundPen} onPress={() => openSubRoute("edit_profile")} />
           <MenuActionRow label="Settings" Icon={Settings} onPress={() => openSubRoute("settings")} />
           <MenuActionRow label="Change password" Icon={KeyRound} onPress={() => openSubRoute("change_password")} />
@@ -609,7 +611,7 @@ export default function UserScreen({
           className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
           style={{
             bottom: 108,
-            backgroundColor: "#2d2e2b",
+            backgroundColor: theme.charcoal,
             shadowColor: "#121212",
             shadowOpacity: 0.2,
             shadowRadius: 10,
@@ -617,8 +619,8 @@ export default function UserScreen({
             elevation: 6,
           }}
         >
-          <CheckCircle2 size={17} color="#b9cabe" strokeWidth={2.4} />
-          <Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+          <CheckCircle2 size={17} color={theme.mid} strokeWidth={2.4} />
+          <Text className="text-[13px] font-semibold" style={{ color: theme.surface }}>
             {toastMessage}
           </Text>
         </View>
@@ -658,7 +660,7 @@ export default function UserScreen({
             accessibilityLabel="Go back"
             className="absolute left-5 top-12 z-10 h-11 w-11 items-center justify-center active:opacity-60"
           >
-            <Undo2 size={24} color="#ebf1ed" strokeWidth={2.2} />
+            <Undo2 size={24} color={theme.surface} strokeWidth={2.2} />
           </Pressable>
           <View onStartShouldSetResponder={() => true}>
             {user?.avatarUri ? (
@@ -701,7 +703,7 @@ export default function UserScreen({
           />
           <View
             className="w-full max-w-[320px] rounded-[24px] p-5"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <Text className="mb-3 text-[18px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
               Profile photo
@@ -714,9 +716,9 @@ export default function UserScreen({
               accessibilityRole="button"
               accessibilityLabel="Take photo with camera"
               className="flex-row items-center gap-3 py-3.5 active:opacity-75"
-              style={{ borderBottomWidth: 1, borderBottomColor: "rgba(129, 147, 138, 0.3)" }}
+              style={{ borderBottomWidth: 1, borderBottomColor: hexToRgba(theme.slate, 0.3) }}
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "#b9cabe" }}>
+              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: theme.mid }}>
                 <Camera size={17} color="#121212" strokeWidth={2.2} />
               </View>
               <Text className="text-[14px] font-bold" style={{ color: "#121212" }}>
@@ -731,10 +733,10 @@ export default function UserScreen({
               className="flex-row items-center gap-3 py-3.5 active:opacity-75"
               style={{
                 borderBottomWidth: user?.avatarUri ? 1 : 0,
-                borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                borderBottomColor: hexToRgba(theme.slate, 0.3),
               }}
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "#b9cabe" }}>
+              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: theme.mid }}>
                 <ImagePlus size={17} color="#121212" strokeWidth={2.2} />
               </View>
               <Text className="text-[14px] font-bold" style={{ color: "#121212" }}>
@@ -749,10 +751,10 @@ export default function UserScreen({
                 accessibilityLabel="Remove profile photo"
                 className="flex-row items-center gap-3 py-3.5 active:opacity-75"
               >
-                <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "rgba(129, 147, 138, 0.35)" }}>
-                  <Trash2 size={17} color="#2d2e2b" strokeWidth={2.1} />
+                <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: hexToRgba(theme.slate, 0.35) }}>
+                  <Trash2 size={17} color={theme.charcoal} strokeWidth={2.1} />
                 </View>
-                <Text className="text-[14px] font-bold" style={{ color: "#2d2e2b" }}>
+                <Text className="text-[14px] font-bold" style={{ color: theme.charcoal }}>
                   Remove photo
                 </Text>
               </Pressable>
@@ -763,7 +765,7 @@ export default function UserScreen({
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               className="mt-3 min-h-[42px] items-center justify-center rounded-2xl active:opacity-80"
-              style={{ backgroundColor: "#b9cabe" }}
+              style={{ backgroundColor: theme.mid }}
             >
               <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
                 Cancel
@@ -785,12 +787,12 @@ export default function UserScreen({
         >
           <View
             className="w-full max-w-[340px] rounded-[24px] p-5"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <Text className="text-[19px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
               Log out
             </Text>
-            <Text className="mt-2 text-[13px] leading-5" style={{ color: "#50605a" }}>
+            <Text className="mt-2 text-[13px] leading-5" style={{ color: theme.muted }}>
               Are you sure you want to log out? Your account and stored data will not be deleted.
             </Text>
             <View className="mt-5 flex-row gap-2.5">
@@ -799,7 +801,7 @@ export default function UserScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Cancel logout"
                 className="min-h-[44px] flex-1 items-center justify-center rounded-2xl active:opacity-80"
-                style={{ backgroundColor: "#b9cabe" }}
+                style={{ backgroundColor: theme.mid }}
               >
                 <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
                   Cancel
@@ -810,9 +812,9 @@ export default function UserScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Confirm logout"
                 className="min-h-[44px] flex-1 items-center justify-center rounded-2xl active:opacity-85"
-                style={{ backgroundColor: "#2d2e2b" }}
+                style={{ backgroundColor: theme.charcoal }}
               >
-                <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+                <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
                   Logout
                 </Text>
               </Pressable>
@@ -839,6 +841,7 @@ function ActivityCard({
   playArrow: boolean;
   onArrowDone: () => void;
 }) {
+  const theme = useTheme();
   const titleRef = useRef<TextNode>(null);
   const numberRef = useRef<TextNode>(null);
   const subtitleRef = useRef<TextNode>(null);
@@ -857,7 +860,7 @@ function ActivityCard({
         accessibilityLabel={`${card.title}: ${card.value}, view details`}
         className="relative rounded-[22px]"
         style={{
-          ...FROSTED_CARD_STYLE,
+          ...theme.frostedCard,
           padding: 16,
           minHeight: card.fullWidth ? 82 : 104,
           justifyContent: "space-between",
@@ -912,6 +915,7 @@ function ActivityCard({
             numberOfLines={1}
             style={[
               CARD_SUBTITLE,
+              { color: theme.muted },
               card.fullWidth
                 ? { width: WIDE_SUBTITLE_WIDTH, textAlign: "right", marginBottom: 4 }
                 : null,
@@ -990,6 +994,7 @@ function MenuActionRow({
   onPress: () => void;
   last?: boolean;
 }) {
+  const theme = useTheme();
   const spread = useSharedValue(0);
   const pulseOpacity = useSharedValue(0);
 
@@ -1024,7 +1029,7 @@ function MenuActionRow({
       className="relative flex-row items-center gap-3.5 overflow-hidden px-4 py-4"
       style={{
         borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: "rgba(129, 147, 138, 0.3)",
+        borderBottomColor: hexToRgba(theme.slate, 0.3),
       }}
     >
       <Animated.View
@@ -1036,21 +1041,21 @@ function MenuActionRow({
             bottom: 0,
             left: 0,
             right: 0,
-            backgroundColor: "rgba(129, 147, 138, 0.42)",
+            backgroundColor: hexToRgba(theme.slate, 0.42),
           },
           rippleStyle,
         ]}
       />
       <View
         className="h-9 w-9 items-center justify-center rounded-xl"
-        style={{ backgroundColor: "rgba(185, 202, 190, 0.65)" }}
+        style={{ backgroundColor: hexToRgba(theme.mid, 0.65) }}
       >
         <Icon size={17} color="#121212" strokeWidth={2.1} />
       </View>
       <Text className="flex-1 text-[14.5px] font-bold" style={{ color: "#121212" }}>
         {label}
       </Text>
-      <ChevronRight size={18} color="#50605a" strokeWidth={2.2} />
+      <ChevronRight size={18} color={theme.muted} strokeWidth={2.2} />
     </Pressable>
   );
 }

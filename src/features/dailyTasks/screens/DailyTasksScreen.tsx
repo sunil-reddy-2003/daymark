@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import DraggableFlatList, { RenderItemParams } from "react-native-draggable-flatlist";
@@ -40,10 +42,7 @@ function shiftDate(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-const GLASS_CARD = {
-  backgroundColor: "rgba(235, 241, 237, 0.48)",
-  borderColor: "rgba(235, 241, 237, 0.85)",
-} as const;
+
 
 type DailyListRow = { kind: "task"; task: Task } | { kind: "completed-header" };
 const NOOP = () => undefined;
@@ -52,6 +51,7 @@ const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 const CALENDAR_BODY_HEIGHT = 298;
 
 export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRegisterResetHandler }: DailyTasksScreenProps) {
+  const theme = useTheme();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedKey = dateKey(selectedDate);
   const { tasks, loading, error, addTask, updateTask, toggleTask, deleteTask, restoreTask, reorderTasks, refresh } = useDailyTasks(selectedKey);
@@ -87,9 +87,9 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
         : selectedDate.toLocaleDateString("en-IN", { weekday: "long" });
   const dateContainerStyle = isToday
     ? { backgroundColor: "#121212", borderColor: "#121212" }
-    : GLASS_CARD;
-  const dateTextColor = isToday ? "#ebf1ed" : "#121212";
-  const dateChevronColor = isToday ? "#ebf1ed" : "#2d2e2b";
+    : theme.frostedCard;
+  const dateTextColor = isToday ? theme.surface : "#121212";
+  const dateChevronColor = isToday ? theme.surface : theme.charcoal;
 
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
   useEffect(() => {
@@ -236,7 +236,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     void toggleTask(id);
   }, [toggleTask]);
   const renderTask = useCallback(({ item, drag, isActive }: RenderItemParams<DailyListRow>) => {
-    if (item.kind === "completed-header") return <View className={`mx-5 mt-3 overflow-hidden ${completedExpanded ? "rounded-t-[22px] border-l border-r border-t" : "rounded-[22px] border"}`} style={{ backgroundColor: "rgba(235, 241, 237, 0.48)", borderColor: "rgba(235, 241, 237, 0.85)" }}>
+    if (item.kind === "completed-header") return <View className={`mx-5 mt-3 overflow-hidden ${completedExpanded ? "rounded-t-[22px] border-l border-r border-t" : "rounded-[22px] border"}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
       <CompletedHeaderBar
         count={completedTasks.length}
         expanded={completedExpanded}
@@ -250,14 +250,14 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     const rowIndex = sectionTasks.findIndex((t) => t.id === task.id);
     const first = rowIndex === 0;
     const last = rowIndex === sectionTasks.length - 1;
-    return <View className={`mx-5 border-l border-r px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] border-b pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: "rgba(235, 241, 237, 0.48)", borderColor: "rgba(235, 241, 237, 0.85)" }}>
+    return <View className={`mx-5 border-l border-r px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] border-b pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
       <TaskItem task={task} onToggle={toggleFromList} onEdit={editTask} onDelete={handleDelete} drag={isCompleted || isPastDay ? NOOP : drag} isActive={!isCompleted && !isPastDay && isActive} showDivider={false} largeText showCompletedDate={isCompleted} readOnly={isPastDay} />
     </View>;
   }, [completedExpanded, completedTasks, editTask, handleDelete, isPastDay, pendingTasks, toggleFromList]);
 
-  const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4" style={{ backgroundColor: "rgba(235, 241, 237, 0.48)", borderColor: "rgba(235, 241, 237, 0.85)" }}>
+  const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4" style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
     <View className="flex-row items-center justify-between">
-      <View><Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Your tasks</Text><Text className="mt-0.5 text-[11px]" style={{ color: "#50605a" }}>{activeTasks.length} pending</Text></View>
+      <View><Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Your tasks</Text><Text className="mt-0.5 text-[11px]" style={{ color: theme.muted }}>{activeTasks.length} pending</Text></View>
       {!isPastDay ? (
         <Pressable
           onPress={openNewTask}
@@ -271,22 +271,22 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
             paddingHorizontal: 14,
             paddingVertical: 8,
             borderRadius: 12,
-            backgroundColor: "#2d2e2b",
+            backgroundColor: theme.charcoal,
           }}
           className="active:opacity-80"
         >
-          <Plus size={14} color="#ebf1ed" strokeWidth={2.8} style={{ marginRight: 5 }} />
-          <Text style={{ fontSize: 12, fontWeight: "700", color: "#ebf1ed" }}>Add</Text>
+          <Plus size={14} color={theme.surface} strokeWidth={2.8} style={{ marginRight: 5 }} />
+          <Text style={{ fontSize: 12, fontWeight: "700", color: theme.surface }}>Add</Text>
         </Pressable>
       ) : null}
     </View>
   </View>;
-  const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-6" style={GLASS_CARD}>
-    <View className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]" style={{ backgroundColor: "rgba(185, 202, 190, 0.72)", borderWidth: 1, borderColor: "rgba(235, 241, 237, 0.9)" }}>
-      {completedTasks.length ? <CheckCircle2 size={28} color="#2d2e2b" strokeWidth={1.8} /> : <ClipboardList size={27} color="#2d2e2b" strokeWidth={1.8} />}
+  const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-6" style={theme.frostedCard}>
+    <View className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]" style={{ backgroundColor: hexToRgba(theme.mid, 0.72), borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.9) }}>
+      {completedTasks.length ? <CheckCircle2 size={28} color={theme.charcoal} strokeWidth={1.8} /> : <ClipboardList size={27} color={theme.charcoal} strokeWidth={1.8} />}
     </View>
     <Text className="text-center text-[17px] font-extrabold" style={{ color: "#121212" }}>{completedTasks.length ? "All tasks completed" : "No tasks yet"}</Text>
-    <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: "#50605a" }}>{completedTasks.length ? "Nice work!" : isPastDay ? "No tasks were scheduled for this day." : "Add your to-dos and keep track of them."}</Text>
+    <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: theme.muted }}>{completedTasks.length ? "Nice work!" : isPastDay ? "No tasks were scheduled for this day." : "Add your to-dos and keep track of them."}</Text>
     {!isPastDay ? (
       <Pressable
         onPress={openNewTask}
@@ -301,12 +301,12 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
           paddingHorizontal: 16,
           paddingVertical: 10,
           borderRadius: 12,
-          backgroundColor: "#2d2e2b",
+          backgroundColor: theme.charcoal,
         }}
         className="active:opacity-80"
       >
-        <Plus size={15} color="#ebf1ed" strokeWidth={2.7} style={{ marginRight: 6 }} />
-        <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#ebf1ed" }}>Add task</Text>
+        <Plus size={15} color={theme.surface} strokeWidth={2.7} style={{ marginRight: 6 }} />
+        <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.surface }}>Add task</Text>
       </Pressable>
     ) : null}
   </View>;
@@ -435,8 +435,8 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
       }
     />
     <Animated.View style={[{ flex: 1 }, dayContentStyle]}>
-    {error ? <View className="mx-5 mt-3 flex-row items-center justify-between rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(235, 241, 237, 0.88)", borderWidth: 1, borderColor: "#2d2e2b" }}><Text className="flex-1 text-xs" style={{ color: "#2d2e2b" }}>{error}</Text><Pressable onPress={() => void refresh()}><Text className="ml-2 text-xs font-bold" style={{ color: "#121212" }}>Retry</Text></Pressable></View> : null}
-    {loading && tasks.length === 0 ? <View className="flex-1 items-center justify-center"><ActivityIndicator color="#2d2e2b" size="large" /></View> : <DraggableFlatList
+    {error ? <View className="mx-5 mt-3 flex-row items-center justify-between rounded-2xl px-4 py-3" style={{ backgroundColor: hexToRgba(theme.surface, 0.88), borderWidth: 1, borderColor: theme.charcoal }}><Text className="flex-1 text-xs" style={{ color: theme.charcoal }}>{error}</Text><Pressable onPress={() => void refresh()}><Text className="ml-2 text-xs font-bold" style={{ color: "#121212" }}>Retry</Text></Pressable></View> : null}
+    {loading && tasks.length === 0 ? <View className="flex-1 items-center justify-center"><ActivityIndicator color={theme.charcoal} size="large" /></View> : <DraggableFlatList
       data={listRows}
       keyExtractor={(item) => item.kind === "task" ? item.task.id : item.kind}
       renderItem={renderTask}
@@ -462,9 +462,9 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
         className="absolute right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
         style={{
           bottom: 108,
-          backgroundColor: "#2d2e2b",
+          backgroundColor: theme.charcoal,
           borderWidth: 1,
-          borderColor: "rgba(235, 241, 237, 0.35)",
+          borderColor: hexToRgba(theme.surface, 0.35),
           shadowColor: "#121212",
           shadowOpacity: 0.25,
           shadowRadius: 10,
@@ -472,10 +472,10 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
           elevation: 6,
         }}
       >
-        <Plus size={24} color="#ebf1ed" strokeWidth={2.5} />
+        <Plus size={24} color={theme.surface} strokeWidth={2.5} />
       </Pressable>
     ) : null}
-    {deletedTask ? <View className="absolute left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ bottom: 108, backgroundColor: "#2d2e2b" }}><Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>{deletedTask.series ? "Recurring task deleted" : "Task deleted"}</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: "#b9cabe" }}>Undo</Text></Pressable></View> : null}
+    {deletedTask ? <View className="absolute left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ bottom: 108, backgroundColor: theme.charcoal }}><Text className="text-[13px] font-semibold" style={{ color: theme.surface }}>{deletedTask.series ? "Recurring task deleted" : "Task deleted"}</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: theme.mid }}>Undo</Text></Pressable></View> : null}
     <Modal visible={calendarVisible} transparent animationType="fade" onRequestClose={closeCalendar}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <View className="flex-1 justify-center px-5" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}>
@@ -487,7 +487,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
         />
         <GestureDetector gesture={calendarSwipeGesture}>
         <Animated.View style={calendarCardStyle}>
-          <View className="overflow-hidden rounded-[26px] border p-5" style={{ backgroundColor: "#ebf1ed", borderColor: "rgba(235, 241, 237, 0.96)", shadowColor: "#121212", shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
+          <View className="overflow-hidden rounded-[26px] border p-5" style={{ backgroundColor: theme.surface, borderColor: hexToRgba(theme.surface, 0.96), shadowColor: "#121212", shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
             <View className="mb-4 flex-row items-center justify-between">
               <Pressable
                 className="h-10 w-10 items-center justify-center active:opacity-60"
@@ -495,7 +495,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                 accessibilityRole="button"
                 accessibilityLabel={calendarView === "years" ? "Previous years" : calendarView === "months" ? "Previous year" : "Previous month"}
               >
-                <ChevronLeft size={22} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronLeft size={22} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
               <Pressable
                 onPress={handleCalendarHeaderPress}
@@ -510,7 +510,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                       ? String(calendarMonth.getFullYear())
                       : calendarMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
                 </Text>
-                <Text className="mt-0.5 text-[10px]" style={{ color: "#50605a" }}>
+                <Text className="mt-0.5 text-[10px]" style={{ color: theme.muted }}>
                   {calendarView === "years"
                     ? "Tap a year"
                     : calendarView === "months"
@@ -524,7 +524,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                 accessibilityRole="button"
                 accessibilityLabel={calendarView === "years" ? "Next years" : calendarView === "months" ? "Next year" : "Next month"}
               >
-                <ChevronRight size={22} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronRight size={22} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
             </View>
             <View style={{ height: CALENDAR_BODY_HEIGHT, justifyContent: "center" }}>
@@ -547,11 +547,11 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                           >
                             <View
                               className="min-w-[78px] items-center justify-center rounded-2xl px-3 py-2.5"
-                              style={isThisYear ? { backgroundColor: "#2d2e2b" } : undefined}
+                              style={isThisYear ? { backgroundColor: theme.charcoal } : undefined}
                             >
                               <Text
                                 className="text-[16px] font-bold"
-                                style={{ color: isThisYear ? "#ebf1ed" : "#121212" }}
+                                style={{ color: isThisYear ? theme.surface : "#121212" }}
                               >
                                 {year}
                               </Text>
@@ -584,11 +584,11 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                           >
                             <View
                               className="min-w-[78px] items-center justify-center rounded-2xl px-3 py-2.5"
-                              style={isThisMonth ? { backgroundColor: "#2d2e2b" } : undefined}
+                              style={isThisMonth ? { backgroundColor: theme.charcoal } : undefined}
                             >
                               <Text
                                 className="text-[16px] font-bold"
-                                style={{ color: isThisMonth ? "#ebf1ed" : "#121212" }}
+                                style={{ color: isThisMonth ? theme.surface : "#121212" }}
                               >
                                 {MONTH_LABELS[monthIndex]}
                               </Text>
@@ -606,7 +606,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                       <Text
                         key={`${day}-${index}`}
                         className="py-2 text-center text-[10px] font-bold"
-                        style={{ flex: 1, color: index === 0 ? "#B24C43" : "#50605a" }}
+                        style={{ flex: 1, color: index === 0 ? "#B24C43" : theme.muted }}
                       >
                         {day}
                       </Text>
@@ -632,11 +632,11 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
                           >
                             <View
                               className="h-9 w-9 items-center justify-center rounded-full"
-                              style={{ backgroundColor: selected ? "#2d2e2b" : hasTasks ? "#b9cabe" : "transparent" }}
+                              style={{ backgroundColor: selected ? theme.charcoal : hasTasks ? theme.mid : "transparent" }}
                             >
                               <Text
                                 className="text-[13px] font-semibold"
-                                style={{ color: selected ? "#ebf1ed" : isSunday ? "#B24C43" : "#121212" }}
+                                style={{ color: selected ? theme.surface : isSunday ? "#B24C43" : "#121212" }}
                               >
                                 {day}
                               </Text>
@@ -650,11 +650,11 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
               )}
             </View>
             <View className="mt-4 flex-row justify-between">
-              <Pressable className="rounded-xl px-4 py-3" style={{ backgroundColor: "#b9cabe" }} onPress={() => { const today = new Date(); setSelectedDate(today); setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1)); closeCalendar(); }}>
+              <Pressable className="rounded-xl px-4 py-3" style={{ backgroundColor: theme.mid }} onPress={() => { const today = new Date(); setSelectedDate(today); setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1)); closeCalendar(); }}>
                 <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>Today</Text>
               </Pressable>
-              <Pressable className="rounded-xl px-5 py-3" style={{ backgroundColor: "#2d2e2b" }} onPress={closeCalendar}>
-                <Text className="text-[12px] font-bold" style={{ color: "#ebf1ed" }}>Done</Text>
+              <Pressable className="rounded-xl px-5 py-3" style={{ backgroundColor: theme.charcoal }} onPress={closeCalendar}>
+                <Text className="text-[12px] font-bold" style={{ color: theme.surface }}>Done</Text>
               </Pressable>
             </View>
           </View>
@@ -667,6 +667,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
 }
 
 function RefreshButton({ onPress }: { onPress: () => void }) {
+  const theme = useTheme();
   const rotation = useSharedValue(0);
   const [spinCount, setSpinCount] = useState(0);
 
@@ -691,21 +692,22 @@ function RefreshButton({ onPress }: { onPress: () => void }) {
     <Pressable
       className="h-11 w-11 items-center justify-center rounded-2xl border active:scale-95"
       style={{
-        backgroundColor: "rgba(235, 241, 237, 0.48)",
-        borderColor: "rgba(235, 241, 237, 0.85)",
+        backgroundColor: hexToRgba(theme.surface, 0.48),
+        borderColor: hexToRgba(theme.surface, 0.85),
       }}
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel="Refresh and go to today"
     >
       <Animated.View style={iconStyle}>
-        <RefreshCw size={17} color="#2d2e2b" />
+        <RefreshCw size={17} color={theme.charcoal} />
       </Animated.View>
     </Pressable>
   );
 }
 
 function CalendarButton({ onPress }: { onPress: () => void }) {
+  const theme = useTheme();
   const sweep = useSharedValue(0);
   const sweepOpacity = useSharedValue(0);
   const [sweepKey, setSweepKey] = useState(0);
@@ -758,9 +760,9 @@ function CalendarButton({ onPress }: { onPress: () => void }) {
         minWidth: 108,
         paddingHorizontal: 14,
         borderRadius: 16,
-        backgroundColor: "#2d2e2b",
+        backgroundColor: theme.charcoal,
         borderWidth: 1,
-        borderColor: "rgba(235, 241, 237, 0.25)",
+        borderColor: hexToRgba(theme.surface, 0.25),
       }}
     >
       <Animated.View
@@ -773,13 +775,13 @@ function CalendarButton({ onPress }: { onPress: () => void }) {
             width: 24,
             height: 24,
             borderRadius: 12,
-            backgroundColor: "#81938a",
+            backgroundColor: theme.slate,
           },
           sweepStyle,
         ]}
       />
-      <CalendarDays size={17} color="#ebf1ed" style={{ marginRight: 7 }} />
-      <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#ebf1ed" }}>Calendar</Text>
+      <CalendarDays size={17} color={theme.surface} style={{ marginRight: 7 }} />
+      <Text style={{ fontSize: 12.5, fontWeight: "700", color: theme.surface }}>Calendar</Text>
     </Pressable>
   );
 }
@@ -793,6 +795,7 @@ function DailyProgressCard({
   totalCount: number;
   progress: number;
 }) {
+  const theme = useTheme();
   const animatedProgress = useSharedValue(progress);
   const [displayProgress, setDisplayProgress] = useState(progress);
   const displayedRef = useRef(progress);
@@ -836,28 +839,28 @@ function DailyProgressCard({
     <View
       className="mx-5 mb-5 rounded-[22px] p-4"
       style={{
-        backgroundColor: "#2d2e2b",
+        backgroundColor: theme.charcoal,
         borderWidth: 1,
-        borderColor: "rgba(235, 241, 237, 0.2)",
+        borderColor: hexToRgba(theme.surface, 0.2),
       }}
     >
       <View className="mb-3 flex-row items-center justify-between">
         <View>
-          <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+          <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
             Daily progress
           </Text>
-          <Text className="mt-1 text-[11px]" style={{ color: "#b9cabe" }}>
+          <Text className="mt-1 text-[11px]" style={{ color: theme.mid }}>
             {completedCount} of {totalCount} complete
           </Text>
         </View>
-        <Text className="text-[21px] font-extrabold" style={{ color: "#ebf1ed" }}>
+        <Text className="text-[21px] font-extrabold" style={{ color: theme.surface }}>
           {displayProgress}%
         </Text>
       </View>
-      <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "#50605a" }}>
+      <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: theme.muted }}>
         <Animated.View
           className="h-full rounded-full"
-          style={[{ backgroundColor: "#b9cabe" }, barFillStyle]}
+          style={[{ backgroundColor: theme.mid }, barFillStyle]}
         />
       </View>
     </View>

@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { SharedValue, interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, {
@@ -34,7 +36,6 @@ import {
   DetailedActivityStats,
 } from "../types/user";
 import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
-import { FROSTED_CARD_STYLE } from "./AuthFormFields";
 import { CARD_NUMBER, DETAIL_TITLE } from "./sharedText";
 
 type FilterMode = "day" | "week" | "month" | "year" | "custom";
@@ -63,12 +64,6 @@ const STREAK_FILTER_OPTIONS: { id: StreakFilterMode; label: string }[] = [
   { id: "custom", label: "Custom" },
 ];
 
-const COLOR_COMPLETED = "#2d2e2b";
-const COLOR_PENDING = "#81938a";
-const COLOR_PENDING_SOFT = "rgba(129, 147, 138, 0.45)";
-const COLOR_TRACK = "rgba(129, 147, 138, 0.25)";
-const COLOR_AXIS = "rgba(80, 96, 90, 0.32)";
-const COLOR_LABEL = "#50605a";
 
 function toDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -153,6 +148,7 @@ export default function ActivityDetailView({
   sharedProgress,
   closing,
 }: ActivityDetailViewProps) {
+  const theme = useTheme();
   // Appears in one step on the last frame, so it never overlaps the moving copy
   const realSharedTextStyle = useAnimatedStyle(() => ({
     opacity: !sharedProgress || sharedProgress.value >= 0.999 ? 1 : 0,
@@ -440,7 +436,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
       </View>
 
       {/* Hero Card — Filter Dropdown sits inside at the top-right slot for Daily tasks */}
-      <View className="rounded-[24px]" style={[FROSTED_CARD_STYLE, { padding: 20 }]}>
+      <View className="rounded-[24px]" style={[theme.frostedCard, { padding: 20 }]}>
         <View className="flex-row items-center justify-between">
           <Animated.View className="min-w-0 flex-1 pr-3">
             {/* Drawn exactly like the moving number: card text scaled by 36/26 */}
@@ -465,7 +461,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
             <Animated.Text
               numberOfLines={1}
               style={[
-                { marginTop: 2, fontSize: 12, lineHeight: 16, fontWeight: "600", color: COLOR_LABEL },
+                { marginTop: 2, fontSize: 12, lineHeight: 16, fontWeight: "600", color: theme.muted },
                 realHeroSubtitleStyle,
               ]}
             >
@@ -479,20 +475,20 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               accessibilityLabel={`Filter: ${currentFilterMeta.label}`}
               className="flex-row items-center gap-1.5 rounded-full px-3.5 py-2 active:opacity-80"
               style={{
-                backgroundColor: "#2d2e2b",
+                backgroundColor: theme.charcoal,
                 borderWidth: 1,
-                borderColor: "rgba(235, 241, 237, 0.25)",
+                borderColor: hexToRgba(theme.surface, 0.25),
               }}
             >
-              <Text className="text-[12px] font-bold" style={{ color: "#ebf1ed" }}>
+              <Text className="text-[12px] font-bold" style={{ color: theme.surface }}>
                 {isStreaks ? streakFilterLabel : currentFilterMeta.label}
               </Text>
-              <ChevronDown size={14} color="#b9cabe" strokeWidth={2.4} />
+              <ChevronDown size={14} color={theme.mid} strokeWidth={2.4} />
             </Pressable>
           ) : (
             <View
               className="h-12 w-12 items-center justify-center rounded-[18px]"
-              style={{ backgroundColor: "#b9cabe" }}
+              style={{ backgroundColor: theme.mid }}
             >
               <Icon size={23} color="#121212" strokeWidth={2.1} />
             </View>
@@ -501,7 +497,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
 
         {isDailyTasks && dailyRangeStats ? (
           <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               {currentFilterMeta.chartLabel}
             </Text>
             {filterMode === "day" ? (
@@ -520,7 +516,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           </View>
         ) : category === "common_tasks" ? (
           <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               Completion breakdown
             </Text>
             <DailyPieChart
@@ -536,14 +532,14 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           </View>
         ) : category === "goals" ? (
           <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               Mountain summits reached
             </Text>
             <GoalMountainSummitChart achievedGoals={filteredAchievedGoals} />
           </View>
         ) : category === "streaks" ? (
           <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: COLOR_LABEL }}>
+            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               Streak garden
             </Text>
             <StreakPlantGardenChart plants={filteredStreakPlants} />
@@ -559,12 +555,12 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               <View
                 key={tile.label}
                 className="flex-1 rounded-[20px] px-4 py-3.5"
-                style={FROSTED_CARD_STYLE}
+                style={theme.frostedCard}
               >
                 <Text className="text-[23px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
                   {tile.value}
                 </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-[11px] font-semibold" style={{ color: COLOR_LABEL }}>
+                <Text numberOfLines={1} className="mt-0.5 text-[11px] font-semibold" style={{ color: theme.muted }}>
                   {tile.label}
                 </Text>
               </View>
@@ -574,7 +570,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
       </View>
 
       {/* Collapsible Recent Activity — reuses Home/Tasks CompletedHeaderBar ripple interaction */}
-      <View className="mt-4 overflow-hidden rounded-[22px]" style={FROSTED_CARD_STYLE}>
+      <View className="mt-4 overflow-hidden rounded-[22px]" style={theme.frostedCard}>
         <CompletedHeaderBar
           label="Recent activity"
           count={recent.length}
@@ -585,7 +581,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
         {recentExpanded ? (
           <View className="px-4 pb-2">
             {recent.length === 0 ? (
-              <Text className="py-3 text-center text-[12px]" style={{ color: COLOR_LABEL }}>
+              <Text className="py-3 text-center text-[12px]" style={{ color: theme.muted }}>
                 {emptyRecent}
               </Text>
             ) : (
@@ -596,13 +592,13 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                   style={{
                     borderTopWidth: idx === 0 ? 1 : 0,
                     borderBottomWidth: idx === recent.length - 1 ? 0 : 1,
-                    borderColor: "rgba(129, 147, 138, 0.28)",
+                    borderColor: hexToRgba(theme.slate, 0.28),
                   }}
                 >
                   <Text numberOfLines={1} className="text-[13.5px] font-bold" style={{ color: "#121212" }}>
                     {item.title}
                   </Text>
-                  <Text className="mt-0.5 text-[11px] font-medium" style={{ color: COLOR_LABEL }}>
+                  <Text className="mt-0.5 text-[11px] font-medium" style={{ color: theme.muted }}>
                     {item.meta}
                   </Text>
                 </View>
@@ -631,7 +627,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           />
           <View
             className="w-full max-w-[300px] rounded-[24px] px-5 py-4"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <Text className="mb-2 text-[16px] font-extrabold" style={{ color: "#121212" }}>
               {isStreaks ? "Streak range (days)" : "Time period"}
@@ -648,17 +644,17 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                       className="flex-row items-center gap-3 py-3 active:opacity-75"
                       style={{
                         borderBottomWidth: idx === STREAK_FILTER_OPTIONS.length - 1 ? 0 : 1,
-                        borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                        borderBottomColor: hexToRgba(theme.slate, 0.3),
                       }}
                     >
                       <View
                         className="h-5 w-5 items-center justify-center rounded-full border-2"
-                        style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
+                        style={{ borderColor: selected ? theme.charcoal : theme.slate }}
                       >
                         {selected ? (
                           <View
                             className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: "#2d2e2b" }}
+                            style={{ backgroundColor: theme.charcoal }}
                           />
                         ) : null}
                       </View>
@@ -682,17 +678,17 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                       className="flex-row items-center gap-3 py-3 active:opacity-75"
                       style={{
                         borderBottomWidth: idx === activeFilterOptions.length - 1 ? 0 : 1,
-                        borderBottomColor: "rgba(129, 147, 138, 0.3)",
+                        borderBottomColor: hexToRgba(theme.slate, 0.3),
                       }}
                     >
                       <View
                         className="h-5 w-5 items-center justify-center rounded-full border-2"
-                        style={{ borderColor: selected ? "#2d2e2b" : "#81938a" }}
+                        style={{ borderColor: selected ? theme.charcoal : theme.slate }}
                       >
                         {selected ? (
                           <View
                             className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: "#2d2e2b" }}
+                            style={{ backgroundColor: theme.charcoal }}
                           />
                         ) : null}
                       </View>
@@ -726,14 +722,14 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           />
           <View
             className="w-full max-w-[320px] rounded-[24px] p-5"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <Text className="mb-3 text-[16px] font-extrabold" style={{ color: "#121212" }}>
               Custom streak range
             </Text>
             <View className="flex-row gap-2.5">
               <View className="flex-1">
-                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: COLOR_LABEL }}>
+                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: theme.muted }}>
                   Min days
                 </Text>
                 <TextInput
@@ -745,18 +741,18 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                   keyboardType="number-pad"
                   maxLength={5}
                   placeholder="0"
-                  placeholderTextColor="#50605a"
+                  placeholderTextColor={theme.muted}
                   className="min-h-[44px] rounded-xl px-3 text-[14px] font-bold"
                   style={{
-                    backgroundColor: "#b9cabe",
+                    backgroundColor: theme.mid,
                     borderWidth: 1,
-                    borderColor: "#81938a",
+                    borderColor: theme.slate,
                     color: "#121212",
                   }}
                 />
               </View>
               <View className="flex-1">
-                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: COLOR_LABEL }}>
+                <Text className="mb-1 text-[10.5px] font-bold" style={{ color: theme.muted }}>
                   Max days
                 </Text>
                 <TextInput
@@ -768,19 +764,19 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                   keyboardType="number-pad"
                   maxLength={5}
                   placeholder="50"
-                  placeholderTextColor="#50605a"
+                  placeholderTextColor={theme.muted}
                   className="min-h-[44px] rounded-xl px-3 text-[14px] font-bold"
                   style={{
-                    backgroundColor: "#b9cabe",
+                    backgroundColor: theme.mid,
                     borderWidth: 1,
-                    borderColor: "#81938a",
+                    borderColor: theme.slate,
                     color: "#121212",
                   }}
                 />
               </View>
             </View>
             {streakCustomError ? (
-              <Text className="mt-2 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+              <Text className="mt-2 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
                 {streakCustomError}
               </Text>
             ) : null}
@@ -788,9 +784,9 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               <Pressable
                 onPress={applyCustomStreakRange}
                 className="rounded-xl px-5 py-2.5 active:opacity-85"
-                style={{ backgroundColor: "#2d2e2b" }}
+                style={{ backgroundColor: theme.charcoal }}
               >
-                <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+                <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
                   Apply
                 </Text>
               </Pressable>
@@ -816,7 +812,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           />
           <View
             className="w-full max-w-[340px] rounded-[24px] p-5"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <Text className="mb-3 text-[16px] font-extrabold" style={{ color: "#121212" }}>
               Custom range
@@ -825,9 +821,9 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               <Pressable
                 onPress={() => openDatePicker("start")}
                 className="flex-1 rounded-xl px-3 py-2.5"
-                style={{ backgroundColor: "#b9cabe", borderWidth: 1, borderColor: "#81938a" }}
+                style={{ backgroundColor: theme.mid, borderWidth: 1, borderColor: theme.slate }}
               >
-                <Text className="text-[9.5px] font-semibold" style={{ color: COLOR_LABEL }}>
+                <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   From
                 </Text>
                 <Text className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
@@ -837,9 +833,9 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               <Pressable
                 onPress={() => openDatePicker("end")}
                 className="flex-1 rounded-xl px-3 py-2.5"
-                style={{ backgroundColor: "#b9cabe", borderWidth: 1, borderColor: "#81938a" }}
+                style={{ backgroundColor: theme.mid, borderWidth: 1, borderColor: theme.slate }}
               >
-                <Text className="text-[9.5px] font-semibold" style={{ color: COLOR_LABEL }}>
+                <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   To
                 </Text>
                 <Text className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
@@ -848,7 +844,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               </Pressable>
             </View>
             {customError ? (
-              <Text className="mt-2 text-[11px] font-semibold" style={{ color: "#2d2e2b" }}>
+              <Text className="mt-2 text-[11px] font-semibold" style={{ color: theme.charcoal }}>
                 {customError}
               </Text>
             ) : null}
@@ -856,9 +852,9 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               <Pressable
                 onPress={applyCustomRange}
                 className="rounded-xl px-5 py-2.5 active:opacity-85"
-                style={{ backgroundColor: "#2d2e2b" }}
+                style={{ backgroundColor: theme.charcoal }}
               >
-                <Text className="text-[13px] font-extrabold" style={{ color: "#ebf1ed" }}>
+                <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
                   Apply
                 </Text>
               </Pressable>
@@ -881,14 +877,14 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
           <Pressable className="absolute inset-0" onPress={() => setPickerTarget(null)} />
           <View
             className="rounded-[24px] p-4"
-            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.slate }}
           >
             <View className="mb-3 flex-row items-center justify-between">
               <Pressable
                 onPress={() => setPickerMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
                 className="h-9 w-9 items-center justify-center"
               >
-                <ChevronLeft size={21} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronLeft size={21} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
               <Text className="text-[15px] font-extrabold" style={{ color: "#121212" }}>
                 {pickerMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
@@ -897,7 +893,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                 onPress={() => setPickerMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
                 className="h-9 w-9 items-center justify-center"
               >
-                <ChevronRight size={21} color="#2d2e2b" strokeWidth={2.5} />
+                <ChevronRight size={21} color={theme.charcoal} strokeWidth={2.5} />
               </Pressable>
             </View>
             <View className="mb-1 flex-row">
@@ -905,7 +901,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                 <Text
                   key={`${d}-${i}`}
                   className="py-1 text-center text-[10px] font-bold"
-                  style={{ flex: 1, color: i === 0 ? "#B24C43" : COLOR_LABEL }}
+                  style={{ flex: 1, color: i === 0 ? "#B24C43" : theme.muted }}
                 >
                   {d}
                 </Text>
@@ -932,11 +928,11 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
                     >
                       <View
                         className="h-8 w-8 items-center justify-center rounded-full"
-                        style={{ backgroundColor: selected ? "#2d2e2b" : "transparent" }}
+                        style={{ backgroundColor: selected ? theme.charcoal : "transparent" }}
                       >
                         <Text
                           className="text-[12px] font-semibold"
-                          style={{ color: selected ? "#ebf1ed" : dIdx === 0 ? "#B24C43" : "#121212" }}
+                          style={{ color: selected ? theme.surface : dIdx === 0 ? "#B24C43" : "#121212" }}
                         >
                           {day}
                         </Text>
@@ -954,6 +950,7 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
 }
 
 function ChartLegend() {
+  const theme = useTheme();
   return (
     <View
       style={{
@@ -977,7 +974,7 @@ function ChartLegend() {
             width: 10,
             height: 10,
             borderRadius: 2,
-            backgroundColor: COLOR_COMPLETED,
+            backgroundColor: theme.charcoal,
             marginRight: 7,
           }}
         />
@@ -986,7 +983,7 @@ function ChartLegend() {
           style={{
             fontSize: 12,
             fontWeight: "500",
-            color: COLOR_LABEL,
+            color: theme.muted,
             minWidth: 76,
           }}
         >
@@ -1005,7 +1002,7 @@ function ChartLegend() {
             width: 10,
             height: 10,
             borderRadius: 2,
-            backgroundColor: COLOR_PENDING,
+            backgroundColor: theme.slate,
             opacity: 0.65,
             marginRight: 7,
           }}
@@ -1015,7 +1012,7 @@ function ChartLegend() {
           style={{
             fontSize: 12,
             fontWeight: "500",
-            color: COLOR_LABEL,
+            color: theme.muted,
             minWidth: 58,
           }}
         >
@@ -1038,6 +1035,7 @@ function DailyPieChart({
   rate: number;
   totalLabel?: string;
 }) {
+  const theme = useTheme();
   const size = 148;
   const strokeWidth = 22;
   const radius = (size - strokeWidth) / 2;
@@ -1054,7 +1052,7 @@ function DailyPieChart({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={total > 0 ? COLOR_PENDING_SOFT : COLOR_TRACK}
+            stroke={total > 0 ? hexToRgba(theme.slate, 0.45) : hexToRgba(theme.slate, 0.25)}
             strokeWidth={strokeWidth}
             fill="none"
           />
@@ -1063,7 +1061,7 @@ function DailyPieChart({
               cx={size / 2}
               cy={size / 2}
               r={radius}
-              stroke={COLOR_COMPLETED}
+              stroke={theme.charcoal}
               strokeWidth={strokeWidth}
               fill="none"
               strokeDasharray={`${completedLen} ${circumference}`}
@@ -1092,7 +1090,7 @@ function DailyPieChart({
             style={{
               fontSize: 10.5,
               fontWeight: "600",
-              color: COLOR_LABEL,
+              color: theme.muted,
               textAlign: "center",
               minWidth: 72,
             }}
@@ -1105,7 +1103,7 @@ function DailyPieChart({
       <View className="flex-1 gap-3 pl-5">
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
-            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: COLOR_COMPLETED }} />
+            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: theme.charcoal }} />
             <Text className="text-[12.5px] font-semibold" style={{ color: "#121212" }}>
               Completed
             </Text>
@@ -1116,7 +1114,7 @@ function DailyPieChart({
         </View>
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
-            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: COLOR_PENDING_SOFT }} />
+            <View className="h-3 w-3 rounded-full" style={{ backgroundColor: hexToRgba(theme.slate, 0.45) }} />
             <Text className="text-[12.5px] font-semibold" style={{ color: "#121212" }}>
               Pending
             </Text>
@@ -1127,9 +1125,9 @@ function DailyPieChart({
         </View>
         <View
           className="flex-row items-center justify-between pt-2"
-          style={{ borderTopWidth: 1, borderTopColor: "rgba(129, 147, 138, 0.35)" }}
+          style={{ borderTopWidth: 1, borderTopColor: hexToRgba(theme.slate, 0.35) }}
         >
-          <Text className="text-[12px] font-semibold" style={{ color: COLOR_LABEL }}>
+          <Text className="text-[12px] font-semibold" style={{ color: theme.muted }}>
             {totalLabel}
           </Text>
           <Text className="text-[13.5px] font-extrabold" style={{ color: "#121212" }}>
@@ -1143,6 +1141,7 @@ function DailyPieChart({
 
 /** Weekly discrete stacked Bar Chart with values inside completed & pending portions */
 function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
+  const theme = useTheme();
   const width = 300;
   const height = 166;
   const baselineY = 138;
@@ -1155,8 +1154,8 @@ function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
   return (
     <View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
-        <Line x1={0} y1={baselineY - maxBarH} x2={width} y2={baselineY - maxBarH} stroke={COLOR_TRACK} strokeDasharray="3 3" strokeWidth={1} />
-        <Line x1={0} y1={baselineY} x2={width} y2={baselineY} stroke={COLOR_AXIS} strokeWidth={1.2} />
+        <Line x1={0} y1={baselineY - maxBarH} x2={width} y2={baselineY - maxBarH} stroke={hexToRgba(theme.slate, 0.25)} strokeDasharray="3 3" strokeWidth={1} />
+        <Line x1={0} y1={baselineY} x2={width} y2={baselineY} stroke={hexToRgba(theme.muted, 0.32)} strokeWidth={1.2} />
         {points.map((p, idx) => {
           const cx = slotW * idx + slotW / 2;
           const x = cx - barW / 2;
@@ -1174,12 +1173,12 @@ function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
           return (
             <React.Fragment key={`${p.label}-${idx}`}>
               {total === 0 ? (
-                <Rect x={x} y={baselineY - 3} width={barW} height={3} rx={1.5} fill={COLOR_TRACK} />
+                <Rect x={x} y={baselineY - 3} width={barW} height={3} rx={1.5} fill={hexToRgba(theme.slate, 0.25)} />
               ) : (
                 <>
                   {pendH > 0 ? (
                     <>
-                      <Rect x={x} y={pendY} width={barW} height={pendH} rx={3} fill={COLOR_PENDING_SOFT} />
+                      <Rect x={x} y={pendY} width={barW} height={pendH} rx={3} fill={hexToRgba(theme.slate, 0.45)} />
                       <SvgText
                         x={cx}
                         y={pendY + pendH / 2 + 3.5}
@@ -1194,13 +1193,13 @@ function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
                   ) : null}
                   {compH > 0 ? (
                     <>
-                      <Rect x={x} y={compY} width={barW} height={compH} rx={3} fill={COLOR_COMPLETED} />
+                      <Rect x={x} y={compY} width={barW} height={compH} rx={3} fill={theme.charcoal} />
                       <SvgText
                         x={cx}
                         y={compY + compH / 2 + 3.5}
                         fontSize={10}
                         fontWeight="800"
-                        fill="#ebf1ed"
+                        fill={theme.surface}
                         textAnchor="middle"
                       >
                         {p.completed}
@@ -1209,7 +1208,7 @@ function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
                   ) : null}
                 </>
               )}
-              <SvgText x={cx} y={baselineY + 18} fontSize={10.5} fontWeight="700" fill={COLOR_LABEL} textAnchor="middle">
+              <SvgText x={cx} y={baselineY + 18} fontSize={10.5} fontWeight="700" fill={theme.muted} textAnchor="middle">
                 {p.label}
               </SvgText>
             </React.Fragment>
@@ -1223,6 +1222,7 @@ function WeeklyBarChart({ points }: { points: DailyRangePoint[] }) {
 
 /** Monthly grouped 2-bar chart: flush Completed + Uncompleted bars per week with values inside */
 function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
+  const theme = useTheme();
   const width = 320;
   const height = 168;
   const axisLeft = 12;
@@ -1246,8 +1246,8 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
     <View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
         {/* L-shaped Axes (vertical left + horizontal bottom) */}
-        <Line x1={axisLeft} y1={axisTop} x2={axisLeft} y2={baselineY} stroke={COLOR_AXIS} strokeWidth={1.2} />
-        <Line x1={axisLeft} y1={baselineY} x2={axisRight} y2={baselineY} stroke={COLOR_AXIS} strokeWidth={1.2} />
+        <Line x1={axisLeft} y1={axisTop} x2={axisLeft} y2={baselineY} stroke={hexToRgba(theme.muted, 0.32)} strokeWidth={1.2} />
+        <Line x1={axisLeft} y1={baselineY} x2={axisRight} y2={baselineY} stroke={hexToRgba(theme.muted, 0.32)} strokeWidth={1.2} />
 
         {points.map((p, idx) => {
           const cx = axisLeft + slotW * idx + slotW / 2;
@@ -1269,21 +1269,21 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
                     y={compY}
                     width={barW}
                     height={compH}
-                    fill={COLOR_COMPLETED}
+                    fill={theme.charcoal}
                   />
                   <SvgText
                     x={leftX + barW / 2}
                     y={compY + compH / 2 + 3.5}
                     fontSize={10}
                     fontWeight="800"
-                    fill="#ebf1ed"
+                    fill={theme.surface}
                     textAnchor="middle"
                   >
                     {p.completed}
                   </SvgText>
                 </>
               ) : (
-                <Rect x={leftX} y={baselineY - 3} width={barW} height={3} fill={COLOR_TRACK} />
+                <Rect x={leftX} y={baselineY - 3} width={barW} height={3} fill={hexToRgba(theme.slate, 0.25)} />
               )}
 
               {/* Right bar: Uncompleted / Pending */}
@@ -1294,8 +1294,8 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
                     y={pendY}
                     width={barW}
                     height={pendH}
-                    fill="#b9cabe"
-                    stroke="#81938a"
+                    fill={theme.mid}
+                    stroke={theme.slate}
                     strokeWidth={0.6}
                   />
                   <SvgText
@@ -1310,7 +1310,7 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
                   </SvgText>
                 </>
               ) : (
-                <Rect x={rightX} y={baselineY - 3} width={barW} height={3} fill={COLOR_TRACK} />
+                <Rect x={rightX} y={baselineY - 3} width={barW} height={3} fill={hexToRgba(theme.slate, 0.25)} />
               )}
 
               {/* Week label beneath the pair */}
@@ -1319,7 +1319,7 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
                 y={baselineY + 19}
                 fontSize={10.5}
                 fontWeight="700"
-                fill={COLOR_LABEL}
+                fill={theme.muted}
                 textAnchor="middle"
               >
                 {`Week ${idx + 1}`}
@@ -1336,6 +1336,7 @@ function MonthlyHistogram({ points }: { points: DailyRangePoint[] }) {
 
 /** Yearly / Custom smooth Line + Area Trend Graph — fits all points cleanly without scrolling */
 function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
+  const theme = useTheme();
   const isAngled = points.length > 8;
   const width = 320;
   const height = isAngled ? 174 : 166;
@@ -1373,13 +1374,13 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
         <Defs>
           <LinearGradient id="daymark-trend-fill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor={COLOR_COMPLETED} stopOpacity={0.28} />
-            <Stop offset="100%" stopColor={COLOR_COMPLETED} stopOpacity={0.02} />
+            <Stop offset="0%" stopColor={theme.charcoal} stopOpacity={0.28} />
+            <Stop offset="100%" stopColor={theme.charcoal} stopOpacity={0.02} />
           </LinearGradient>
         </Defs>
-        <Line x1={padX} y1={topY} x2={width - padX} y2={topY} stroke={COLOR_TRACK} strokeDasharray="3 3" strokeWidth={1} />
-        <Line x1={padX} y1={(topY + baselineY) / 2} x2={width - padX} y2={(topY + baselineY) / 2} stroke={COLOR_TRACK} strokeDasharray="3 3" strokeWidth={1} />
-        <Line x1={padX} y1={baselineY} x2={width - padX} y2={baselineY} stroke={COLOR_AXIS} strokeWidth={1.2} />
+        <Line x1={padX} y1={topY} x2={width - padX} y2={topY} stroke={hexToRgba(theme.slate, 0.25)} strokeDasharray="3 3" strokeWidth={1} />
+        <Line x1={padX} y1={(topY + baselineY) / 2} x2={width - padX} y2={(topY + baselineY) / 2} stroke={hexToRgba(theme.slate, 0.25)} strokeDasharray="3 3" strokeWidth={1} />
+        <Line x1={padX} y1={baselineY} x2={width - padX} y2={baselineY} stroke={hexToRgba(theme.muted, 0.32)} strokeWidth={1.2} />
 
         {areaPath ? <Path d={areaPath} fill="url(#daymark-trend-fill)" /> : null}
 
@@ -1388,7 +1389,7 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
             <Polyline
               points={pendLine}
               fill="none"
-              stroke={COLOR_PENDING}
+              stroke={theme.slate}
               strokeWidth={1.8}
               strokeDasharray="4 3"
               strokeLinejoin="round"
@@ -1396,7 +1397,7 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
             <Polyline
               points={compLine}
               fill="none"
-              stroke={COLOR_COMPLETED}
+              stroke={theme.charcoal}
               strokeWidth={2.4}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -1416,14 +1417,14 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
             >
               {c.value}
             </SvgText>
-            <Circle cx={c.x} cy={c.y} r={3.2} fill={COLOR_COMPLETED} stroke="#ebf1ed" strokeWidth={1.1} />
+            <Circle cx={c.x} cy={c.y} r={3.2} fill={theme.charcoal} stroke={theme.surface} strokeWidth={1.1} />
             {isAngled ? (
               <SvgText
                 x={c.x}
                 y={baselineY + 14}
                 fontSize={8.5}
                 fontWeight="700"
-                fill={COLOR_LABEL}
+                fill={theme.muted}
                 textAnchor="end"
                 transform={`rotate(-42 ${c.x} ${baselineY + 14})`}
               >
@@ -1435,7 +1436,7 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
                 y={baselineY + 18}
                 fontSize={10}
                 fontWeight="700"
-                fill={COLOR_LABEL}
+                fill={theme.muted}
                 textAnchor="middle"
               >
                 {c.label}
@@ -1455,6 +1456,7 @@ function GoalMountainSummitChart({
 }: {
   achievedGoals: { id: string; name: string; durationDays: number; completedDate: string }[];
 }) {
+  const theme = useTheme();
   const isScrollable = achievedGoals.length > 4;
   const width = isScrollable ? Math.max(360, achievedGoals.length * 88) : 320;
   const height = 192;
@@ -1490,12 +1492,12 @@ function GoalMountainSummitChart({
     <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
       <Defs>
         <LinearGradient id="daymark-sky-mist" x1="0%" y1="0%" x2="0%" y2="100%">
-          <Stop offset="0%" stopColor="#ebf1ed" stopOpacity={0.95} />
-          <Stop offset="100%" stopColor="#b9cabe" stopOpacity={0.45} />
+          <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
+          <Stop offset="100%" stopColor={theme.mid} stopOpacity={0.45} />
         </LinearGradient>
         <LinearGradient id="daymark-ridge-front" x1="0%" y1="0%" x2="0%" y2="100%">
-          <Stop offset="0%" stopColor="#2d2e2b" stopOpacity={0.92} />
-          <Stop offset="100%" stopColor="#50605a" stopOpacity={0.78} />
+          <Stop offset="0%" stopColor={theme.charcoal} stopOpacity={0.92} />
+          <Stop offset="100%" stopColor={theme.muted} stopOpacity={0.78} />
         </LinearGradient>
       </Defs>
 
@@ -1505,13 +1507,13 @@ function GoalMountainSummitChart({
       {/* Distant background misty ridge */}
       <Path
         d={`M 0,${baseY} L 0,130 L ${width * 0.22},88 L ${width * 0.44},122 L ${width * 0.66},76 L ${width * 0.86},112 L ${width},90 L ${width},${baseY} Z`}
-        fill="rgba(129, 147, 138, 0.28)"
+        fill={hexToRgba(theme.slate, 0.28)}
       />
 
       {/* Mid-distance ridge */}
       <Path
         d={`M 0,${baseY} L 0,144 L ${width * 0.17},108 L ${width * 0.36},136 L ${width * 0.58},98 L ${width * 0.78},132 L ${width},108 L ${width},${baseY} Z`}
-        fill="rgba(80, 96, 90, 0.24)"
+        fill={hexToRgba(theme.muted, 0.24)}
       />
 
       {/* Achieved goal summit peaks & flags scaled by duration */}
@@ -1523,7 +1525,7 @@ function GoalMountainSummitChart({
           />
           <Polygon
             points={`${peak.x},${peak.y} ${peak.x - peak.span * 0.26},${peak.y + (baseY - peak.y) * 0.26} ${peak.x},${peak.y + (baseY - peak.y) * 0.22}`}
-            fill="rgba(235, 241, 237, 0.38)"
+            fill={hexToRgba(theme.surface, 0.38)}
           />
 
           {/* Flagpole */}
@@ -1542,8 +1544,8 @@ function GoalMountainSummitChart({
                 ? `${peak.x},${peak.y - 24} ${peak.x - 13},${peak.y - 19} ${peak.x},${peak.y - 14}`
                 : `${peak.x},${peak.y - 24} ${peak.x + 13},${peak.y - 19} ${peak.x},${peak.y - 14}`
             }
-            fill={idx % 2 === 0 ? "#2d2e2b" : "#50605a"}
-            stroke="#ebf1ed"
+            fill={idx % 2 === 0 ? theme.charcoal : theme.muted}
+            stroke={theme.surface}
             strokeWidth={0.7}
           />
 
@@ -1564,7 +1566,7 @@ function GoalMountainSummitChart({
             y={peak.y - 6}
             fontSize={8.5}
             fontWeight="700"
-            fill={COLOR_LABEL}
+            fill={theme.muted}
             textAnchor={peak.labelOnLeft ? "end" : "start"}
           >
             {`${peak.durationDays}d`}
@@ -1573,7 +1575,7 @@ function GoalMountainSummitChart({
       ))}
 
       {/* Base horizon ground line */}
-      <Line x1={0} y1={baseY} x2={width} y2={baseY} stroke="#50605a" strokeWidth={1.2} />
+      <Line x1={0} y1={baseY} x2={width} y2={baseY} stroke={theme.muted} strokeWidth={1.2} />
     </Svg>
   );
 
@@ -1582,9 +1584,9 @@ function GoalMountainSummitChart({
       <View
         className="overflow-hidden rounded-2xl"
         style={{
-          backgroundColor: "rgba(185, 202, 190, 0.25)",
+          backgroundColor: hexToRgba(theme.mid, 0.25),
           borderWidth: 1,
-          borderColor: "rgba(129, 147, 138, 0.35)",
+          borderColor: hexToRgba(theme.slate, 0.35),
         }}
       >
         {isScrollable ? (
@@ -1596,7 +1598,7 @@ function GoalMountainSummitChart({
         )}
       </View>
 
-      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: COLOR_LABEL }}>
+      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
         {achievedGoals.length === 0
           ? "No goals achieved in this period."
           : `${achievedGoals.length} summit${achievedGoals.length === 1 ? "" : "s"} reached · height reflects duration`}
@@ -1621,6 +1623,7 @@ function StreakPlantGardenChart({
 }: {
   plants: { id: string; name: string; streak: number; checkedInToday: boolean }[];
 }) {
+  const theme = useTheme();
   const isScrollable = plants.length > 3;
   const width = isScrollable ? Math.max(340, plants.length * 112) : 320;
   const height = 228;
@@ -1751,21 +1754,21 @@ function StreakPlantGardenChart({
     <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
       <Defs>
         <LinearGradient id="daymark-garden-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-          <Stop offset="0%" stopColor="#ebf1ed" stopOpacity={0.95} />
-          <Stop offset="100%" stopColor="#b9cabe" stopOpacity={0.45} />
+          <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
+          <Stop offset="100%" stopColor={theme.mid} stopOpacity={0.45} />
         </LinearGradient>
       </Defs>
 
       <Rect x={0} y={0} width={width} height={height} fill="url(#daymark-garden-bg)" />
 
       {/* Ground strip */}
-      <Rect x={0} y={soilY} width={width} height={height - soilY} fill="rgba(129, 147, 138, 0.22)" />
-      <Line x1={0} y1={soilY} x2={width} y2={soilY} stroke="#50605a" strokeWidth={1.3} />
+      <Rect x={0} y={soilY} width={width} height={height - soilY} fill={hexToRgba(theme.slate, 0.22)} />
+      <Line x1={0} y1={soilY} x2={width} y2={soilY} stroke={theme.muted} strokeWidth={1.3} />
 
       {plantNodes.map((plant) => {
-        const stemColor = plant.checkedInToday ? "#2d2e2b" : "#50605a";
-        const leafFill = plant.checkedInToday ? "#2d2e2b" : "#81938a";
-        const leafHighlight = plant.checkedInToday ? "#b9cabe" : "#ebf1ed";
+        const stemColor = plant.checkedInToday ? theme.charcoal : theme.muted;
+        const leafFill = plant.checkedInToday ? theme.charcoal : theme.slate;
+        const leafHighlight = plant.checkedInToday ? theme.mid : theme.surface;
         const moundHalfW = plant.isTree ? 20 + plant.treeGrowth * 10 : 16;
 
         return (
@@ -1773,12 +1776,12 @@ function StreakPlantGardenChart({
             {/* Small soil mound scaling gently with tree maturity */}
             <Path
               d={`M ${plant.x - moundHalfW},${soilY} Q ${plant.x},${soilY - (plant.isTree ? 9 : 7)} ${plant.x + moundHalfW},${soilY} Z`}
-              fill="#50605a"
+              fill={theme.muted}
               opacity={0.78}
             />
 
             {plant.streak === 0 ? (
-              <Circle cx={plant.x} cy={soilY - 4} r={3.5} fill="#2d2e2b" />
+              <Circle cx={plant.x} cy={soilY - 4} r={3.5} fill={theme.charcoal} />
             ) : (
               <>
                 {/* Main trunk / stem */}
@@ -1811,8 +1814,8 @@ function StreakPlantGardenChart({
                   <React.Fragment key={`${plant.id}-leaf-${lIdx}`}>
                     <Path
                       d="M 0,0 C -6,-5 -8,-15 0,-21 C 8,-15 6,-5 0,0 Z"
-                      fill={lIdx % 2 === 0 ? leafFill : plant.checkedInToday ? "#50605a" : "#96a89f"}
-                      stroke="#ebf1ed"
+                      fill={lIdx % 2 === 0 ? leafFill : plant.checkedInToday ? theme.muted : "#96a89f"}
+                      stroke={theme.surface}
                       strokeWidth={0.6}
                       transform={`translate(${leaf.cx} ${leaf.cy}) rotate(${leaf.angle}) scale(${leaf.scale})`}
                     />
@@ -1847,7 +1850,7 @@ function StreakPlantGardenChart({
               y={soilY + 31}
               fontSize={8.8}
               fontWeight="600"
-              fill={COLOR_LABEL}
+              fill={theme.muted}
               textAnchor="middle"
             >
               {`${plant.streak} ${plant.streak === 1 ? "leaf" : "leaves"}${plant.isTree ? " · tree" : ""}`}
@@ -1863,9 +1866,9 @@ function StreakPlantGardenChart({
       <View
         className="overflow-hidden rounded-2xl"
         style={{
-          backgroundColor: "rgba(185, 202, 190, 0.25)",
+          backgroundColor: hexToRgba(theme.mid, 0.25),
           borderWidth: 1,
-          borderColor: "rgba(129, 147, 138, 0.35)",
+          borderColor: hexToRgba(theme.slate, 0.35),
         }}
       >
         {isScrollable ? (
@@ -1877,7 +1880,7 @@ function StreakPlantGardenChart({
         )}
       </View>
 
-      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: COLOR_LABEL }}>
+      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
         {plants.length === 0
           ? "Create a streak to plant your first seed."
           : "1 leaf = 1 day · grows taller with branches from 20+ days"}

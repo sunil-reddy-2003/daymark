@@ -1,4 +1,6 @@
+import { hexToRgba } from "../../../theme/themes";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Modal, Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
@@ -76,6 +78,7 @@ function DobCalendarContent({
   onSelect: (dateKey: string) => void;
   onClose: () => void;
 }) {
+  const theme = useTheme();
   const today = useMemo(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -219,8 +222,8 @@ function DobCalendarContent({
               <View
                 className="overflow-hidden rounded-[26px] border p-5"
                 style={{
-                  backgroundColor: "#ebf1ed",
-                  borderColor: "rgba(235, 241, 237, 0.96)",
+                  backgroundColor: theme.surface,
+                  borderColor: hexToRgba(theme.surface, 0.96),
                   shadowColor: "#121212",
                   shadowOpacity: 0.25,
                   shadowRadius: 20,
@@ -241,7 +244,7 @@ function DobCalendarContent({
                           : "Previous month"
                     }
                   >
-                    <ChevronLeft size={22} color="#2d2e2b" strokeWidth={2.5} />
+                    <ChevronLeft size={22} color={theme.charcoal} strokeWidth={2.5} />
                   </Pressable>
                   <Pressable
                     onPress={handleHeaderPress}
@@ -259,7 +262,7 @@ function DobCalendarContent({
                               year: "numeric",
                             })}
                     </Text>
-                    <Text className="mt-0.5 text-[10px]" style={{ color: "#50605a" }}>
+                    <Text className="mt-0.5 text-[10px]" style={{ color: theme.muted }}>
                       {calendarView === "years"
                         ? "Swipe or tap a year"
                         : calendarView === "months"
@@ -279,7 +282,7 @@ function DobCalendarContent({
                           : "Next month"
                     }
                   >
-                    <ChevronRight size={22} color="#2d2e2b" strokeWidth={2.5} />
+                    <ChevronRight size={22} color={theme.charcoal} strokeWidth={2.5} />
                   </Pressable>
                 </View>
 
@@ -318,12 +321,12 @@ function DobCalendarContent({
                                 <View
                                   className="min-w-[78px] items-center justify-center rounded-2xl px-3 py-2.5"
                                   style={
-                                    isSelectedYear ? { backgroundColor: "#2d2e2b" } : undefined
+                                    isSelectedYear ? { backgroundColor: theme.charcoal } : undefined
                                   }
                                 >
                                   <Text
                                     className="text-[16px] font-bold"
-                                    style={{ color: isSelectedYear ? "#ebf1ed" : "#121212" }}
+                                    style={{ color: isSelectedYear ? theme.surface : "#121212" }}
                                   >
                                     {year}
                                   </Text>
@@ -368,12 +371,12 @@ function DobCalendarContent({
                                 <View
                                   className="min-w-[78px] items-center justify-center rounded-2xl px-3 py-2.5"
                                   style={
-                                    isSelectedMonth ? { backgroundColor: "#2d2e2b" } : undefined
+                                    isSelectedMonth ? { backgroundColor: theme.charcoal } : undefined
                                   }
                                 >
                                   <Text
                                     className="text-[16px] font-bold"
-                                    style={{ color: isSelectedMonth ? "#ebf1ed" : "#121212" }}
+                                    style={{ color: isSelectedMonth ? theme.surface : "#121212" }}
                                   >
                                     {MONTH_LABELS[monthIndex]}
                                   </Text>
@@ -391,7 +394,7 @@ function DobCalendarContent({
                           <Text
                             key={`${day}-${index}`}
                             className="py-2 text-center text-[10px] font-bold"
-                            style={{ flex: 1, color: index === 0 ? "#B24C43" : "#50605a" }}
+                            style={{ flex: 1, color: index === 0 ? "#B24C43" : theme.muted }}
                           >
                             {day}
                           </Text>
@@ -440,9 +443,9 @@ function DobCalendarContent({
                                   className="h-9 w-9 items-center justify-center rounded-full"
                                   style={{
                                     backgroundColor: isSelected
-                                      ? "#2d2e2b"
+                                      ? theme.charcoal
                                       : isToday
-                                        ? "#b9cabe"
+                                        ? theme.mid
                                         : "transparent",
                                   }}
                                 >
@@ -450,7 +453,7 @@ function DobCalendarContent({
                                     className="text-[13px] font-semibold"
                                     style={{
                                       color: isSelected
-                                        ? "#ebf1ed"
+                                        ? theme.surface
                                         : isSunday
                                           ? "#B24C43"
                                           : "#121212",
@@ -472,7 +475,7 @@ function DobCalendarContent({
                   {value ? (
                     <Pressable
                       className="rounded-xl px-4 py-3"
-                      style={{ backgroundColor: "#b9cabe" }}
+                      style={{ backgroundColor: theme.mid }}
                       onPress={() => {
                         onSelect("");
                         onClose();
@@ -487,10 +490,10 @@ function DobCalendarContent({
                   )}
                   <Pressable
                     className="rounded-xl px-5 py-3"
-                    style={{ backgroundColor: "#2d2e2b" }}
+                    style={{ backgroundColor: theme.charcoal }}
                     onPress={onClose}
                   >
-                    <Text className="text-[12px] font-bold" style={{ color: "#ebf1ed" }}>
+                    <Text className="text-[12px] font-bold" style={{ color: theme.surface }}>
                       Done
                     </Text>
                   </Pressable>

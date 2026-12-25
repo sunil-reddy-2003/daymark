@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { useTheme } from "../theme/useTheme";
 
 interface CompletedHeaderBarProps {
   count: number;
@@ -18,6 +19,7 @@ interface CompletedHeaderBarProps {
 }
 
 function CompletedHeaderBar({ count, expanded, onPress, label = "Completed", className = "" }: CompletedHeaderBarProps) {
+  const theme = useTheme();
   const spread = useSharedValue(0);
   const pulseOpacity = useSharedValue(0);
   const [rippleKey, setRippleKey] = useState(0);
@@ -62,18 +64,18 @@ function CompletedHeaderBar({ count, expanded, onPress, label = "Completed", cla
             bottom: 0,
             left: 0,
             right: 0,
-            backgroundColor: "rgba(129, 147, 138, 0.42)",
+            backgroundColor: theme.ripple,
           },
           rippleStyle,
         ]}
       />
-      <Text className="text-[15px] font-extrabold" style={{ color: "#121212" }}>
+      <Text className="text-[15px] font-extrabold" style={{ color: theme.ink }}>
         {label} ({count})
       </Text>
       {expanded ? (
-        <ChevronUp size={20} color="#50605a" strokeWidth={2.2} />
+        <ChevronUp size={20} color={theme.muted} strokeWidth={2.2} />
       ) : (
-        <ChevronDown size={20} color="#50605a" strokeWidth={2.2} />
+        <ChevronDown size={20} color={theme.muted} strokeWidth={2.2} />
       )}
     </Pressable>
   );

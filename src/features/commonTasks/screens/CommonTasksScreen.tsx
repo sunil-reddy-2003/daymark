@@ -4,6 +4,8 @@ import DraggableFlatList, { RenderItemParams } from "react-native-draggable-flat
 import { CheckCircle2, ClipboardList, Plus } from "lucide-react-native";
 import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import ScreenHeader from "../../../components/ScreenHeader";
+import { useTheme } from "../../../theme/useTheme";
+import { hexToRgba } from "../../../theme/themes";
 import TaskItem from "../../dailyTasks/components/TaskItem";
 import { Task } from "../../dailyTasks/types/task";
 import { CommonTask } from "../types/commonTask";
@@ -36,13 +38,13 @@ const LIST_CONTAINER_STYLE = { flex: 1 } as const;
 const LIST_CONTENT_STYLE = { flexGrow: 1, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 96 } as const;
 const keyExtractor = (item: CommonTask) => item.id;
 
-const GLASS_CARD = {
-  backgroundColor: "rgba(235, 241, 237, 0.48)",
-  borderColor: "rgba(235, 241, 237, 0.85)",
-} as const;
-
 function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteTask, reorderTasks, composerVisible, onAddNote, onEditNote }: CommonTasksScreenProps) {
+  const theme = useTheme();
   const [completedExpanded, setCompletedExpanded] = useState(false);
+  const glassCardStyle = useMemo(() => ({
+    backgroundColor: theme.cardBg,
+    borderColor: theme.cardBorder,
+  }), [theme.cardBg, theme.cardBorder]);
   const taskDate = useMemo(() => localDateKey(new Date()), []);
   const greeting = useMemo(() => greetingForHour(new Date().getHours()), []);
   const activeTasks = useMemo(() => tasks.filter((task) => !task.completed), [tasks]);
@@ -61,10 +63,7 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
     return (
       <View
         className={`border-l border-r px-4 ${isLast ? "rounded-b-[22px] border-b pb-2" : ""}`}
-        style={{
-          backgroundColor: "rgba(235, 241, 237, 0.48)",
-          borderColor: "rgba(235, 241, 237, 0.85)",
-        }}
+        style={glassCardStyle}
       >
         <CommonNoteRow
           task={item}
@@ -77,25 +76,22 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
         />
       </View>
     );
-  }, [activeTasks, taskDate, toggleTask, onEditNote, removeNote]);
+  }, [activeTasks, glassCardStyle, taskDate, toggleTask, onEditNote, removeNote]);
 
   const pendingCardHeader = useMemo(() => (
     <View
       className="rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4"
-      style={{
-        backgroundColor: "rgba(235, 241, 237, 0.48)",
-        borderColor: "rgba(235, 241, 237, 0.85)",
-      }}
+      style={glassCardStyle}
     >
       <View className="pb-1">
-        <Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Common tasks</Text>
-        <Text className="mt-0.5 text-[11px]" style={{ color: "#50605a" }}>{activeTasks.length} pending</Text>
+        <Text className="text-[17px] font-extrabold" style={{ color: theme.ink }}>Common tasks</Text>
+        <Text className="mt-0.5 text-[11px]" style={{ color: theme.muted }}>{activeTasks.length} pending</Text>
       </View>
     </View>
-  ), [activeTasks.length]);
+  ), [activeTasks.length, glassCardStyle, theme.ink, theme.muted]);
 
   const completedFooter = useMemo(() => completedTasks.length ? (
-    <View className="mt-3 overflow-hidden rounded-[22px] border" style={GLASS_CARD}>
+    <View className="mt-3 overflow-hidden rounded-[22px] border" style={glassCardStyle}>
       <CompletedHeaderBar
         count={completedTasks.length}
         expanded={completedExpanded}
@@ -118,24 +114,24 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
         </View>
       ) : null}
     </View>
-  ) : undefined, [completedExpanded, completedTasks, onEditNote, removeNote, taskDate, toggleCompleted, toggleTask]);
+  ) : undefined, [completedExpanded, completedTasks, glassCardStyle, onEditNote, removeNote, taskDate, toggleCompleted, toggleTask]);
 
   const emptyCard = (
-    <View className="min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-8" style={GLASS_CARD}>
+    <View className="min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-8" style={glassCardStyle}>
       <View
         className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]"
-        style={{ backgroundColor: "rgba(185, 202, 190, 0.72)", borderWidth: 1, borderColor: "rgba(235, 241, 237, 0.9)" }}
+        style={{ backgroundColor: hexToRgba(theme.mid, 0.72), borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.9) }}
       >
         {completedTasks.length ? (
-          <CheckCircle2 size={28} color="#2d2e2b" strokeWidth={1.8} />
+          <CheckCircle2 size={28} color={theme.charcoal} strokeWidth={1.8} />
         ) : (
-          <ClipboardList size={27} color="#2d2e2b" strokeWidth={1.8} />
+          <ClipboardList size={27} color={theme.charcoal} strokeWidth={1.8} />
         )}
       </View>
-      <Text className="text-center text-[17px] font-extrabold" style={{ color: "#121212" }}>
+      <Text className="text-center text-[17px] font-extrabold" style={{ color: theme.ink }}>
         {completedTasks.length ? "All tasks completed" : "No tasks yet"}
       </Text>
-      <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
+      <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: theme.muted }}>
         {completedTasks.length ? "Nice work!" : "Add your to-dos and keep track of them."}
       </Text>
     </View>
@@ -149,13 +145,13 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
 
           {loading ? (
             <View className="flex-1 items-center justify-center">
-              <ActivityIndicator color="#2d2e2b" />
+              <ActivityIndicator color={theme.charcoal} />
             </View>
           ) : error ? (
             <View className="flex-1 items-center justify-center px-8">
-              <Text className="text-center text-sm" style={{ color: "#2d2e2b" }}>{error}</Text>
-              <Pressable className="mt-3 rounded-xl px-4 py-3" style={{ backgroundColor: "#2d2e2b" }} onPress={() => void refresh()}>
-                <Text className="text-xs font-bold" style={{ color: "#ebf1ed" }}>Try again</Text>
+              <Text className="text-center text-sm" style={{ color: theme.charcoal }}>{error}</Text>
+              <Pressable className="mt-3 rounded-xl px-4 py-3" style={{ backgroundColor: theme.charcoal }} onPress={() => void refresh()}>
+                <Text className="text-xs font-bold" style={{ color: theme.surface }}>Try again</Text>
               </Pressable>
             </View>
           ) : tasks.length === 0 ? (
@@ -192,17 +188,17 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
             className="absolute right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
             style={{
               bottom: 108,
-              backgroundColor: "#2d2e2b",
+              backgroundColor: theme.charcoal,
               borderWidth: 1,
-              borderColor: "rgba(235, 241, 237, 0.35)",
-              shadowColor: "#121212",
+              borderColor: hexToRgba(theme.surface, 0.35),
+              shadowColor: theme.ink,
               shadowOpacity: 0.25,
               shadowRadius: 10,
               shadowOffset: { width: 0, height: 5 },
               elevation: 6,
             }}
           >
-            <Plus size={24} color="#ebf1ed" strokeWidth={2.5} />
+            <Plus size={24} color={theme.surface} strokeWidth={2.5} />
           </Pressable>
         ) : null}
       </View>

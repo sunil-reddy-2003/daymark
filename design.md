@@ -59,7 +59,7 @@ Strict 6-color botanical-sage palette used across every screen, card, modal, com
 - **`#121212`:** obsidian (highest-contrast titles, active navbar text/icon, task text).
 - **Streak dots only:** red (`#D94B43` unchecked) and green (`#2E9E5B` checked in) are strictly reserved for the indicator dots inside `StreakCard`.
 
-Every screen sits over a full-screen top-to-bottom SVG linear gradient (`src/components/ScreenGradientBackground.tsx`: `#ebf1ed` → `#b9cabe` → `#81938a`). Cards use a clean transparent frosted glass treatment (`rgba(235, 241, 237, 0.48)`, crisp `rgba(235, 241, 237, 0.85)` border, **no Android `elevation`** so translucent surfaces never render double-frame shadow halos).
+Every screen sits over a full-screen top-to-bottom SVG linear gradient (`src/components/ScreenGradientBackground.tsx`) driven by the active theme in `src/theme/themes.ts` + `src/theme/useTheme.ts` (defaults to **Botanical Sage**: `#ebf1ed` → `#b9cabe` → `#81938a`, with live switching across all screens, cards, icon badges, composers, ripple microinteractions, Goals/Streaks/Daily stats visualizations, and the floating navbar to **Warm Sand**, **Mist Ocean**, **Soft Lavender**, and **Muted Rose** from Settings → Appearance and themes). Cards use a clean transparent frosted glass treatment (`rgba(235, 241, 237, 0.48)`, crisp `rgba(235, 241, 237, 0.85)` border, **no Android `elevation`** so translucent surfaces never render double-frame shadow halos).
 
 ### Type and hierarchy
 

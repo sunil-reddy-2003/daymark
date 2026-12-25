@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTheme } from "../../../theme/useTheme";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { AlertCircle, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { validatePassword } from "../services/authService";
 import {
-  FROSTED_CARD_STYLE,
   PasswordInput,
   PasswordStrengthMeter,
   PrimaryButton,
@@ -21,6 +21,7 @@ export default function ChangePasswordView({
   onOpenSignIn,
   onSaveSuccess,
 }: ChangePasswordViewProps) {
+  const theme = useTheme();
   const { status, changePassword } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -112,18 +113,18 @@ export default function ChangePasswordView({
           <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
             Change Password
           </Text>
-          <Text className="mt-1 text-[13px]" style={{ color: "#50605a" }}>
+          <Text className="mt-1 text-[13px]" style={{ color: theme.muted }}>
             Keep your account secure.
           </Text>
         </View>
 
-        <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
+        <View className="rounded-[24px] p-5" style={theme.frostedCard}>
           {status !== "authenticated" ? (
             <View className="items-center py-4">
               <Text className="text-center text-[15px] font-bold" style={{ color: "#121212" }}>
                 Sign in required
               </Text>
-              <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
+              <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: theme.muted }}>
                 Sign in to manage or update your password.
               </Text>
               <View className="w-full">
@@ -153,7 +154,7 @@ export default function ChangePasswordView({
               {newPasswordFocused ? (
                 <PasswordStrengthMeter password={newPassword} />
               ) : (
-                <Text className="mb-4 -mt-1.5 text-[11px]" style={{ color: "#50605a" }}>
+                <Text className="mb-4 -mt-1.5 text-[11px]" style={{ color: theme.muted }}>
                   Must be at least 8 characters.
                 </Text>
               )}
@@ -189,7 +190,7 @@ export default function ChangePasswordView({
           className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
           style={{
             bottom: 108,
-            backgroundColor: "#2d2e2b",
+            backgroundColor: theme.charcoal,
             shadowColor: "#121212",
             shadowOpacity: 0.2,
             shadowRadius: 10,
@@ -198,7 +199,7 @@ export default function ChangePasswordView({
           }}
         >
           <AlertCircle size={17} color="#D94B43" strokeWidth={2.4} />
-          <Text className="flex-1 text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+          <Text className="flex-1 text-[13px] font-semibold" style={{ color: theme.surface }}>
             {errorToast}
           </Text>
         </View>
