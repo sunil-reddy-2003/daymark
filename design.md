@@ -1,10 +1,10 @@
-# Daymark design process
+# Dailio design process
 
 This document records the product and interface design process: the goals, decisions, implementation sequence, and current state. It is a living design record, not a source of new requirements that overrides the product blueprint or a direct user request.
 
 ## 1. Design intent
 
-Daymark is designed as a calm, private, mobile-first daily planning companion. Its interface should make it easy to see what matters today, capture a thought quickly, and revisit dated work without mixing it into another day. Local use is the default; optional sync and reminders are later capabilities. Diary content is treated as sensitive and is not exposed before a reviewed encryption design exists.
+Dailio is designed as a calm, private, mobile-first daily planning companion. Its interface should make it easy to see what matters today, capture a thought quickly, and revisit dated work without mixing it into another day. Local use is the default; optional sync and reminders are later capabilities. Diary content is treated as sensitive and is not exposed before a reviewed encryption design exists.
 
 ### Design principles
 
@@ -122,7 +122,7 @@ This interaction is deliberately separate from screen layout. The regression tha
 - Uses `expo-widgets` + `@expo/ui/jetpack-compose` (`src/widgets/HomeNotesWidget.tsx`) inside a rounded `#203D43` card (`24dp` radius, `16dp` padding) with a `#F6F8F4` `Notes` title on the top-left and a Bright Leaf (`#CDFF9B`) pill `+` button (`48x32dp`) on the top-right.
 - Displays **only incomplete Home notes** (compact circular bullet rows, up to 5 visible with `+N more`).
 - Empty states: `"No notes yet"` centered when no notes exist; `"All notes done!"` centered in Bright Leaf when all notes are completed.
-- The `+` pill deep-links to `daymark://home?compose=1` via `openURL`, launching Home with the note composer open and input focused (identical to the in-app `+` button). The widget body and title open `daymark://home`.
+- The `+` pill deep-links to `dailio://home?compose=1` via `openURL`, launching Home with the note composer open and input focused (identical to the in-app `+` button). The widget body and title open `dailio://home`.
 - Updates are pushed via `src/widgets/homeNotesWidgetBridge.ts` whenever `tasks` changes. Lazy-loading protects Expo Go from missing native module crashes; rendering the widget on the Android home screen requires a development build.
 - Because Home notes still use the temporary in-memory store, widget data resets if the app process exits until durable storage is re-introduced.
 
@@ -150,7 +150,7 @@ This interaction is deliberately separate from screen layout. The regression tha
   - Streaks: `N left today` (soft warm rose `#FCECE9`) or `All done ✓` (soft sage `#EBF7E3`).
 - **Countdown goals:** Names are limited to 1–15 characters. White card (`bg-white`, `border-line`, subtle elevation) with Emerald (`#203D43`) primary text and muted (`#75858A`) secondary text: `Target` icon badge (`#EFF7E8` active, `#F8F1E4` paused, `#EAF7E3` completed) + name/uppercase `STATUS` top-left, stacked `pause`/`resume`/`done` and `delete` buttons (`minWidth: 56`, centered `width: "100%"` labels to avoid Android truncation, **no edit action**) top-right, numeric counter + `Days to go` (`Paused for N days` when paused, `Goal achieved!` when completed) bottom-left, `CalendarDays` + `YYYY-MM-DD` bottom-right, and a horizontal progress bar (`#203D43` fill active, `#B08448` paused, `#2E9E5B` completed) aligned to end at the calendar icon beside **`N% completed`**, advancing incrementally every day (`2%` minimum visual fill once `elapsedDays > 0`). Remaining days auto-decrement once per local calendar date; completion triggers a cheering notification and pausing schedules a 2-day reminder.
 - **Daily streaks:** Names are limited to 1–15 characters. **Not-checked-in streaks always appear first.** White card (`bg-white`, `border-line`, subtle elevation) with **no bottom message line**: `Flame` icon badge + bold name + status tag with trailing dot (`Check In` + red dot `#D94B43` before check-in; `Checked In` + green dot `#2E9E5B` after check-in), pill button switching from **`tap to check in`** (`Pointer` icon, `#FCECE9`/`#8F3D34`) to **`Done today`** (`Check` icon, `#EBF7E3`/`#1E4B30`). Middle soft-tinted outlined counter box (`01` / `Days`); right column with **icon-only** `edit` (`SquarePen`) and `delete` (`Trash2`) buttons (no labels). Starts at `0`, increments by `+1` **only on manual tap, at most once per local calendar day**, and resets to `0` on a missed local day. Local streak reminder (`15:00`, 9 hours before midnight) remains scheduled for unchecked streaks.
-- **Goals widgets:** `CountdownGoalWidget` and `StreakGoalWidget` (`src/widgets/GoalsWidgets.tsx`, `2×2` resizable `#203D43` cards with `#CDFF9B` values) show the featured goal name and counter value and open `daymark://goals` on tap. Safely guarded for Expo Go.
+- **Goals widgets:** `CountdownGoalWidget` and `StreakGoalWidget` (`src/widgets/GoalsWidgets.tsx`, `2×2` resizable `#203D43` cards with `#CDFF9B` values) show the featured goal name and counter value and open `dailio://goals` on tap. Safely guarded for Expo Go.
 - Both Countdown and Streak records use temporary in-memory arrays and clear when the app process exits.
 
 ### Diary

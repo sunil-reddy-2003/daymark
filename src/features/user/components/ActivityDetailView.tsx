@@ -1371,7 +1371,7 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
     <View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
         <Defs>
-          <LinearGradient id="daymark-trend-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+          <LinearGradient id="dailio-trend-fill" x1="0%" y1="0%" x2="0%" y2="100%">
             <Stop offset="0%" stopColor={theme.charcoal} stopOpacity={0.28} />
             <Stop offset="100%" stopColor={theme.charcoal} stopOpacity={0.02} />
           </LinearGradient>
@@ -1380,7 +1380,7 @@ function TrendLineGraph({ points }: { points: DailyRangePoint[] }) {
         <Line x1={padX} y1={(topY + baselineY) / 2} x2={width - padX} y2={(topY + baselineY) / 2} stroke={hexToRgba(theme.slate, 0.25)} strokeDasharray="3 3" strokeWidth={1} />
         <Line x1={padX} y1={baselineY} x2={width - padX} y2={baselineY} stroke={hexToRgba(theme.muted, 0.32)} strokeWidth={1.2} />
 
-        {areaPath ? <Path d={areaPath} fill="url(#daymark-trend-fill)" /> : null}
+        {areaPath ? <Path d={areaPath} fill="url(#dailio-trend-fill)" /> : null}
 
         {points.length > 1 ? (
           <>
@@ -1489,18 +1489,18 @@ function GoalMountainSummitChart({
   const svgNode = (
     <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMax slice">
       <Defs>
-        <LinearGradient id="daymark-sky-mist" x1="0%" y1="0%" x2="0%" y2="100%">
+        <LinearGradient id="dailio-sky-mist" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
           <Stop offset="100%" stopColor={theme.mid} stopOpacity={0.45} />
         </LinearGradient>
-        <LinearGradient id="daymark-ridge-front" x1="0%" y1="0%" x2="0%" y2="100%">
+        <LinearGradient id="dailio-ridge-front" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor={theme.charcoal} stopOpacity={0.92} />
           <Stop offset="100%" stopColor={theme.muted} stopOpacity={0.78} />
         </LinearGradient>
       </Defs>
 
       {/* Soft sky gradient backdrop */}
-      <Rect x={0} y={0} width={width} height={height} fill="url(#daymark-sky-mist)" />
+      <Rect x={0} y={0} width={width} height={height} fill="url(#dailio-sky-mist)" />
 
       {/* Distant background misty ridge */}
       <Path
@@ -1519,7 +1519,7 @@ function GoalMountainSummitChart({
         <React.Fragment key={peak.id}>
           <Polygon
             points={`${peak.x - peak.span},${baseY} ${peak.x},${peak.y} ${peak.x + peak.span},${baseY}`}
-            fill="url(#daymark-ridge-front)"
+            fill="url(#dailio-ridge-front)"
           />
           <Polygon
             points={`${peak.x},${peak.y} ${peak.x - peak.span * 0.26},${peak.y + (baseY - peak.y) * 0.26} ${peak.x},${peak.y + (baseY - peak.y) * 0.22}`}
@@ -1749,13 +1749,13 @@ function StreakPlantGardenChart({
   const svgNode = (
     <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMax slice">
       <Defs>
-        <LinearGradient id="daymark-garden-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <LinearGradient id="dailio-garden-bg" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
           <Stop offset="100%" stopColor={theme.mid} stopOpacity={0.45} />
         </LinearGradient>
       </Defs>
 
-      <Rect x={0} y={0} width={width} height={height} fill="url(#daymark-garden-bg)" />
+      <Rect x={0} y={0} width={width} height={height} fill="url(#dailio-garden-bg)" />
 
       {/* Ground strip */}
       <Rect x={0} y={soilY} width={width} height={height - soilY} fill={hexToRgba(theme.slate, 0.22)} />

@@ -24,18 +24,18 @@ export interface StreakWidgetProps {
 
 export const COUNTDOWN_WIDGET_NAME = "CountdownGoalWidget";
 export const STREAK_WIDGET_NAME = "StreakGoalWidget";
-export const GOALS_OPEN_URL = "daymark://goals";
+export const GOALS_OPEN_URL = "dailio://goals";
 
 const DEFAULT_COUNTDOWN: CountdownWidgetProps = {
   name: "No goal yet",
   valueLabel: "—",
-  subLabel: "Add a countdown in Daymark",
+  subLabel: "Add a countdown in Dailio",
 };
 
 const DEFAULT_STREAK: StreakWidgetProps = {
   name: "No streak yet",
   streak: 0,
-  subLabel: "Add a streak in Daymark",
+  subLabel: "Add a streak in Dailio",
 };
 
 function CountdownGoalWidgetLayout(props: CountdownWidgetProps) {

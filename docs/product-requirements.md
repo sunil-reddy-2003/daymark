@@ -1,8 +1,8 @@
-# Daymark product requirements
+# Dailio product requirements
 
 ## Product scope
 
-Daymark is a calm, private iOS and Android productivity app. Today is the primary landing view. The product supports dated tasks, reusable common tasks, countdown goals, daily habit check-ins, a client-encrypted diary, native widgets, optional reminders, and local-first use. Social feeds, public profiles, leaderboards, and collaboration are out of scope.
+Dailio is a calm, private iOS and Android productivity app. Today is the primary landing view. The product supports dated tasks, reusable common tasks, countdown goals, daily habit check-ins, a client-encrypted diary, native widgets, optional reminders, and local-first use. Social feeds, public profiles, leaderboards, and collaboration are out of scope.
 
 ## User journeys and screen inventory
 

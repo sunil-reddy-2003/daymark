@@ -265,11 +265,11 @@ function AppShell() {
   useEffect(() => {
     const handleWidgetUrl = (url: string | null | undefined) => {
       if (!url) return;
-      if (url.startsWith("daymark://goals")) {
+      if (url.startsWith("dailio://goals")) {
         handleSelectTab("goals");
         return;
       }
-      if (!url.startsWith("daymark://home")) return;
+      if (!url.startsWith("dailio://home")) return;
       handleSelectTab("home");
       if (url.includes("compose=1")) {
         openNewNote();

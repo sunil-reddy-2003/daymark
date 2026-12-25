@@ -1,4 +1,4 @@
-# Daymark architecture
+# Dailio architecture
 
 ## Current architecture
 

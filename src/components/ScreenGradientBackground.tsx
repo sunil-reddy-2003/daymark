@@ -16,13 +16,13 @@ function ScreenGradientBackground() {
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
-          <LinearGradient id={`daymark-screen-bg-${theme.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <LinearGradient id={`dailio-screen-bg-${theme.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <Stop offset="0%" stopColor={theme.gradientTop} />
             <Stop offset="52%" stopColor={theme.gradientMid} />
             <Stop offset="100%" stopColor={theme.gradientBottom} />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#daymark-screen-bg-${theme.id})`} />
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#dailio-screen-bg-${theme.id})`} />
       </Svg>
     </View>
   );

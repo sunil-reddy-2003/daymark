@@ -333,7 +333,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
             ? "Enter your email to reset your password."
             : isSignUp
               ? "Create your account to get started."
-              : "Welcome back to Daymark."}
+              : "Welcome back to Dailio."}
         </Text>
       </View>
 

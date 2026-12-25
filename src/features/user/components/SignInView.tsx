@@ -104,7 +104,7 @@ export default function SignInView({ onSuccess, onGoToSignUp, onBack }: SignInVi
         </Text>
         <Text className="mb-4 mt-1 text-[13px] leading-5" style={{ color: "#50605a" }}>
           {forgotMode
-            ? "Enter the email linked to your Daymark account."
+            ? "Enter the email linked to your Dailio account."
             : "Sign in to access your tasks, goals, and preferences."}
         </Text>
 
@@ -165,7 +165,7 @@ export default function SignInView({ onSuccess, onGoToSignUp, onBack }: SignInVi
         {!forgotMode ? (
           <View className="mt-5 flex-row items-center justify-center gap-1.5">
             <Text className="text-[13px]" style={{ color: "#50605a" }}>
-              New to Daymark?
+              New to Dailio?
             </Text>
             <Pressable
               onPress={onGoToSignUp}

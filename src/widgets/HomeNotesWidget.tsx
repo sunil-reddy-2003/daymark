@@ -24,8 +24,8 @@ export interface HomeNotesWidgetProps {
 }
 
 export const HOME_NOTES_WIDGET_NAME = "HomeNotesWidget";
-export const HOME_NOTES_OPEN_URL = "daymark://home";
-export const HOME_NOTES_COMPOSE_URL = "daymark://home?compose=1";
+export const HOME_NOTES_OPEN_URL = "dailio://home";
+export const HOME_NOTES_COMPOSE_URL = "dailio://home?compose=1";
 
 const DEFAULT_PROPS: HomeNotesWidgetProps = {
   notes: [],

@@ -47,8 +47,6 @@ export interface UserPreferences {
   goalPauseReminders: boolean;
   streakReminders: boolean;
   dailySummaryReminders: boolean;
-  compactCards: boolean;
-  reduceMotion: boolean;
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
@@ -56,8 +54,6 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   goalPauseReminders: true,
   streakReminders: true,
   dailySummaryReminders: false,
-  compactCards: false,
-  reduceMotion: false,
 };
 
 export interface ActivityStats {

@@ -1,4 +1,4 @@
-# Daymark implementation progress
+# Dailio implementation progress
 
 This file describes the current code in the workspace. Product plans that are not implemented are listed separately from working features.
 
@@ -30,10 +30,10 @@ This file describes the current code in the workspace. Product plans that are no
 ### Home Notes Android Widget
 
 - Implemented with official Expo SDK 58 `expo-widgets` + `@expo/ui/jetpack-compose` in `src/widgets/HomeNotesWidget.tsx` (isolated `'widget'` runtime).
-- Configured in `app.json` with `scheme: "daymark"`, `android.package: "com.daymark.mobile"`, and `expo-widgets` (`enableAndroid: true`, resizable `4x2` default cell size, `minWidth: 250`, `minHeight: 140`).
-- Matches the reference layout in Daymark's dark teal (`#203D43`) and Bright Leaf (`#CDFF9B`) palette: `Notes` title on top-left, pill-shaped `+` button on top-right.
+- Configured in `app.json` with `scheme: "dailio"`, `android.package: "com.dailio.mobile"`, and `expo-widgets` (`enableAndroid: true`, resizable `4x2` default cell size, `minWidth: 250`, `minHeight: 140`).
+- Matches the reference layout in Dailio's dark teal (`#203D43`) and Bright Leaf (`#CDFF9B`) palette: `Notes` title on top-left, pill-shaped `+` button on top-right.
 - Shows **only incomplete Home notes** (up to 5 rows with `+N more` overflow), `"No notes yet"` when empty, and `"All notes done!"` when all notes are completed.
-- Tapping `+` opens `daymark://home?compose=1`, which `App.tsx` handles via `Linking` to switch to Home and open the note composer just like the in-app `+` button. Tapping the widget body or title opens `daymark://home`.
+- Tapping `+` opens `dailio://home?compose=1`, which `App.tsx` handles via `Linking` to switch to Home and open the note composer just like the in-app `+` button. Tapping the widget body or title opens `dailio://home`.
 - `src/widgets/homeNotesWidgetBridge.ts` lazy-loads `HomeNotesWidget` inside `try/catch` and syncs `updateSnapshot` whenever `tasks` updates so **Expo Go** continues to run without crashing (native widgets require a development build).
 
 ### Dated Tasks
@@ -53,14 +53,14 @@ This file describes the current code in the workspace. Product plans that are no
   - Goal: `Create a goal`, `"What do you want to achieve?"` input (`0/15`), `duration` input + `days` + **`save goal`**, info row `"decrements once per day automatically"`.
   - Streak: `Create a streak` (or `Edit streak`), `"What habit do you want to build?"` input (`0/15`), right-aligned **`save streak`**.
 - **GitHub-style Delete Confirmation Modal:** Replaces `Alert.alert` for both Goals and Streaks. Shows `Delete {name}` + boxed `X` close button, `"To confirm, type “{name}” in the box below"`, confirmation input, full-width **`delete this goal`** / **`delete this streak`** button disabled until the typed name matches exactly, and `"This action cannot be undone."`.
-- **Full-width status pill bars (`StatusPillBar`):** Replaced the dark emerald summary bar on both pages with a full-width rounded pill (`icon | divider | centered label`) matching Daymark's soft palette:
+- **Full-width status pill bars (`StatusPillBar`):** Replaced the dark emerald summary bar on both pages with a full-width rounded pill (`icon | divider | centered label`) matching Dailio's soft palette:
   - Goal: `All goals active` (soft sage `#EBF7E3`), `1 goal inactive` / `N goals inactive` / `All goals inactive` (soft warm rose `#FCECE9`), or `All goals achieved ✓`.
   - Streaks: `N left today` (soft warm rose `#FCECE9`) or `All done ✓` (soft sage `#EBF7E3`).
-- **Countdown goals:** 1–15 character names, crisp **white card** (`bg-white`, `border-line`, subtle elevation) with Daymark `#203D43` emerald typography: `Target` icon inside a soft tinted badge (`#EFF7E8` active, `#F8F1E4` paused, `#EAF7E3` completed), bold name + uppercase status on top-left, stacked `pause`/`resume`/`done` and `delete` buttons (`minWidth: 56`, full-width centered text to avoid Android clipping, no edit action) on top-right, remaining days count + `Days to go` (or `Paused for N days` / `Goal achieved!`) on bottom-left, `CalendarDays` + `YYYY-MM-DD` on bottom-right, and a progress bar ending right at the calendar icon beside **`N% completed`** that fills gradually day by day (exact elapsed fraction with a `2%` visible minimum once at least 1 day has passed).
+- **Countdown goals:** 1–15 character names, crisp **white card** (`bg-white`, `border-line`, subtle elevation) with Dailio `#203D43` emerald typography: `Target` icon inside a soft tinted badge (`#EFF7E8` active, `#F8F1E4` paused, `#EAF7E3` completed), bold name + uppercase status on top-left, stacked `pause`/`resume`/`done` and `delete` buttons (`minWidth: 56`, full-width centered text to avoid Android clipping, no edit action) on top-right, remaining days count + `Days to go` (or `Paused for N days` / `Goal achieved!`) on bottom-left, `CalendarDays` + `YYYY-MM-DD` on bottom-right, and a progress bar ending right at the calendar icon beside **`N% completed`** that fills gradually day by day (exact elapsed fraction with a `2%` visible minimum once at least 1 day has passed).
 - **Daily streaks (opposite tracker):** 1–15 character names, sorted with **not-checked-in streaks first**. Crisp **white card** (`bg-white`, `border-line`, subtle elevation) with distinct before/after accents and **no bottom message line**: `Flame` icon badge + bold name + status tag with trailing indicator dot (`Check In` + red dot `#D94B43` before check-in; `Checked In` + green dot `#2E9E5B` after check-in), pill button switching from **`tap to check in`** (`Pointer` icon, `#FCECE9`/`#8F3D34`) to **`Done today`** (`Check` icon, `#EBF7E3`/`#1E4B30`), soft-tinted bordered day-counter tile (`01` / `Days`), and **icon-only** `edit` (`SquarePen`) and `delete` (`Trash2`) buttons with no text labels on the right. Starts at `0`, increments by `+1` **only on user click at most once per local calendar day**, and resets to `0` if a full local calendar day is missed (`src/features/countdownGoals/data/streaks.ts`, `useStreaks.ts`).
 - **Late-day sad emoji warning:** When a streak is unchecked and local time is 8–10 hrs before midnight (`hour >= 14`), cards show a sad emoji warning (`😢 You haven't checked in yet today!`).
 - **Local notifications (`src/features/countdownGoals/notifications/goalNotifications.ts`):** Safely guarded with `requireOptionalNativeModule("ExpoNotifications")`. Schedules a 2-day continuous-pause reminder, fires a cheering notification when a countdown completes, and schedules a `15:00` local-time streak reminder (9 hrs before midnight) when unchecked.
-- **Android home screen widgets (`src/widgets/GoalsWidgets.tsx`, `goalsWidgetsBridge.ts`):** Two `2×2` resizable widgets (`CountdownGoalWidget` and `StreakGoalWidget`) showing goal name and counter value, deep-linking to `daymark://goals`, and guarded with `requireOptionalNativeModule("ExpoWidgets")` so Expo Go keeps running cleanly.
+- **Android home screen widgets (`src/widgets/GoalsWidgets.tsx`, `goalsWidgetsBridge.ts`):** Two `2×2` resizable widgets (`CountdownGoalWidget` and `StreakGoalWidget`) showing goal name and counter value, deep-linking to `dailio://goals`, and guarded with `requireOptionalNativeModule("ExpoWidgets")` so Expo Go keeps running cleanly.
 
 ### Diary and User
 

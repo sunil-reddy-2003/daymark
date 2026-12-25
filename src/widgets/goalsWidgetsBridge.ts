@@ -38,7 +38,7 @@ export function syncCountdownGoalWidget(goals: CountdownGoal[]): void {
       widget.updateSnapshot({
         name: "No goal yet",
         valueLabel: "—",
-        subLabel: "Add a countdown in Daymark",
+        subLabel: "Add a countdown in Dailio",
       });
       return;
     }
@@ -83,7 +83,7 @@ export function syncStreakGoalWidget(streaks: StreakGoal[]): void {
       widget.updateSnapshot({
         name: "No streak yet",
         streak: 0,
-        subLabel: "Add a streak in Daymark",
+        subLabel: "Add a streak in Dailio",
       });
       return;
     }

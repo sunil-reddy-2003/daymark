@@ -417,7 +417,7 @@ export async function requestPasswordReset(email: string): Promise<AuthResult<st
 
   return {
     ok: true,
-    data: "Password reset email requires the Daymark backend (POST /v1/auth/forgot-password). No email was sent in local mode.",
+    data: "Password reset email requires the Dailio backend (POST /v1/auth/forgot-password). No email was sent in local mode.",
   };
 }
 

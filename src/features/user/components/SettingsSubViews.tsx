@@ -71,7 +71,7 @@ const FAQ_ITEMS = [
     a: "Your tasks, goals, and streaks are kept per account in memory while the backend API is pending. They reset when the app process closes.",
   },
   {
-    q: "Can I use Daymark as a guest?",
+    q: "Can I use Dailio as a guest?",
     a: "Yes. Guest mode gives you full access to Home, Tasks, Goals, and Streaks without signing in.",
   },
   {
@@ -560,7 +560,7 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
           <Text className="mb-2.5 text-[11.5px] font-semibold" style={{ color: theme.muted }}>
             Choose a theme
           </Text>
-          <View className="mb-3 gap-2">
+          <View className="flex-row gap-2.5">
             {APP_THEMES.map((t) => {
               const isActive = (preferences.themeId ?? "sage") === t.id;
               return (
@@ -570,68 +570,46 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: isActive }}
                   accessibilityLabel={`${t.name} theme${t.isDefault ? ", default" : ""}`}
-                  className="rounded-2xl p-2.5 active:opacity-80"
+                  className="flex-1 rounded-2xl p-2.5 active:opacity-80"
                   style={{
                     backgroundColor: isActive
-                      ? hexToRgba(theme.surface, 0.85)
-                      : hexToRgba(theme.surface, 0.35),
-                    borderWidth: isActive ? 1.5 : 1,
-                    borderColor: isActive ? t.charcoal : hexToRgba(theme.slate, 0.35),
+                      ? hexToRgba(theme.surface, 0.92)
+                      : hexToRgba(theme.surface, 0.36),
                   }}
                 >
-                  <View className="mb-2 flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-2">
-                      <Text className="text-[13px] font-bold" style={{ color: "#121212" }}>
-                        {t.name}
-                      </Text>
-                      {t.isDefault ? (
-                        <View
-                          className="rounded-full px-2 py-0.5"
-                          style={{ backgroundColor: hexToRgba(theme.mid, 0.65) }}
-                        >
-                          <Text className="text-[9.5px] font-bold" style={{ color: "#121212" }}>
-                            Default
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    {isActive ? (
-                      <View
-                        className="h-5 w-5 items-center justify-center rounded-full"
-                        style={{ backgroundColor: t.charcoal }}
-                      >
-                        <Check size={12} color={theme.surface} strokeWidth={3} />
-                      </View>
-                    ) : null}
-                  </View>
-                  <View className="flex-row gap-1.5">
+                  <View className="h-5 flex-row overflow-hidden rounded-lg">
                     {t.swatches.map((hex) => (
                       <View
                         key={hex}
-                        className="h-5 flex-1 rounded-lg"
-                        style={{
-                          backgroundColor: hex,
-                          borderWidth: 1,
-                          borderColor: "rgba(18, 18, 18, 0.12)",
-                        }}
+                        className="h-full flex-1"
+                        style={{ backgroundColor: hex }}
                       />
                     ))}
+                  </View>
+                  <View className="mt-2 flex-row items-center justify-center gap-1">
+                    <Text
+                      numberOfLines={1}
+                      className="text-[12.5px]"
+                      style={{
+                        color: "#121212",
+                        fontWeight: isActive ? "800" : "600",
+                      }}
+                    >
+                      {t.name}
+                    </Text>
+                    {isActive ? (
+                      <View
+                        className="h-4 w-4 items-center justify-center rounded-full"
+                        style={{ backgroundColor: t.charcoal }}
+                      >
+                        <Check size={10} color={theme.surface} strokeWidth={3} />
+                      </View>
+                    ) : null}
                   </View>
                 </Pressable>
               );
             })}
           </View>
-          <PreferenceSwitchRow
-            label="Compact card spacing"
-            value={preferences.compactCards}
-            onValueChange={(value) => void updatePreferences({ compactCards: value })}
-          />
-          <PreferenceSwitchRow
-            label="Reduce motion"
-            value={preferences.reduceMotion}
-            onValueChange={(value) => void updatePreferences({ reduceMotion: value })}
-            last
-          />
         </View>
       </AccordionItem>
 
@@ -684,7 +662,7 @@ export default function SettingsView({ onBack }: { onBack: () => void }) {
         onPress={() => toggleSection("about")}
       >
         <View className="rounded-[22px] px-4 py-1.5" style={theme.frostedCard}>
-          <InfoRow label="App" value="Daymark Mobile" />
+          <InfoRow label="App" value="Dailio" />
           <InfoRow label="Version" value="1.0.0" />
           <InfoRow label="Framework" value="Expo SDK 58" />
           <InfoRow label="Architecture" value="Local-first" last />

@@ -6,8 +6,8 @@ interface SecureStoreModule {
   deleteItemAsync(key: string): Promise<void>;
 }
 
-const SESSION_KEY = "daymark.auth.session.v1";
-const PREFS_KEY_PREFIX = "daymark.user.prefs.v1.";
+const SESSION_KEY = "dailio.auth.session.v1";
+const PREFS_KEY_PREFIX = "dailio.user.prefs.v1.";
 
 // In-memory fallback used when ExpoSecureStore is unavailable (e.g., Expo Go without rebuild).
 // Passwords are NEVER stored here or in SecureStore.

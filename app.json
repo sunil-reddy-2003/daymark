@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "daymark-mobile",
-    "slug": "daymark-mobile",
-    "scheme": "daymark",
+    "name": "Dailio",
+    "slug": "dailio-mobile",
+    "scheme": "dailio",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.daymark.mobile",
+      "package": "com.dailio.mobile",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#203D43",

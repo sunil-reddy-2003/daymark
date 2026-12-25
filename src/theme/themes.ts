@@ -1,4 +1,4 @@
-export type ThemeId = "sage" | "sand" | "ocean" | "lavender" | "rose";
+export type ThemeId = "sage" | "ocean" | "lavender";
 
 export interface AppTheme {
   id: ThemeId;
@@ -22,7 +22,7 @@ export interface AppTheme {
 export const APP_THEMES: AppTheme[] = [
   {
     id: "sage",
-    name: "Botanical Sage",
+    name: "Sage",
     isDefault: true,
     gradientTop: "#ebf1ed",
     gradientMid: "#b9cabe",
@@ -33,19 +33,8 @@ export const APP_THEMES: AppTheme[] = [
     swatches: ["#ebf1ed", "#b9cabe", "#81938a", "#50605a", "#2d2e2b", "#121212"],
   },
   {
-    id: "sand",
-    name: "Warm Sand",
-    gradientTop: "#f5f0e8",
-    gradientMid: "#d9cbb6",
-    gradientBottom: "#a59782",
-    muted: "#615648",
-    charcoal: "#312b24",
-    ink: "#121212",
-    swatches: ["#f5f0e8", "#d9cbb6", "#a59782", "#615648", "#312b24", "#121212"],
-  },
-  {
     id: "ocean",
-    name: "Mist Ocean",
+    name: "Ocean",
     gradientTop: "#ebf2f5",
     gradientMid: "#b8cdd9",
     gradientBottom: "#7f99a8",
@@ -56,7 +45,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: "lavender",
-    name: "Soft Lavender",
+    name: "Lavender",
     gradientTop: "#f1edf5",
     gradientMid: "#cdc0da",
     gradientBottom: "#9687a6",
@@ -64,17 +53,6 @@ export const APP_THEMES: AppTheme[] = [
     charcoal: "#2d2733",
     ink: "#121212",
     swatches: ["#f1edf5", "#cdc0da", "#9687a6", "#594c66", "#2d2733", "#121212"],
-  },
-  {
-    id: "rose",
-    name: "Muted Rose",
-    gradientTop: "#f5ecee",
-    gradientMid: "#dabec3",
-    gradientBottom: "#a8858b",
-    muted: "#664b50",
-    charcoal: "#332528",
-    ink: "#121212",
-    swatches: ["#f5ecee", "#dabec3", "#a8858b", "#664b50", "#332528", "#121212"],
   },
 ];
 
