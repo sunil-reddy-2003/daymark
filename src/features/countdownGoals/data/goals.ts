@@ -3,35 +3,7 @@ import { CountdownGoal } from "../types/goal";
 
 // Temporary in-memory store partitioned by ownerId. Goals and pause history are discarded when the app process ends.
 interface PausePeriod { id: string; goalId: string; startedAt: string; endedAt: string | null; }
-// TEMP preview goals for Mountain summit visual inspection (remove once reviewed).
-const TEMP_PREVIEW_GOALS: CountdownGoal[] = [
-  {
-    id: "temp-achieved-1",
-    name: "Java 100d",
-    startDate: "2026-09-01",
-    endDate: "2026-12-10",
-    status: "completed",
-    pausedRemainingDays: null,
-    pausedSince: null,
-    remainingDays: 0,
-    createdAt: "2026-09-01T08:00:00.000Z",
-    updatedAt: "2026-12-10T18:00:00.000Z",
-  },
-  {
-    id: "temp-achieved-2",
-    name: "Read 30d",
-    startDate: "2026-11-19",
-    endDate: "2026-12-19",
-    status: "completed",
-    pausedRemainingDays: null,
-    pausedSince: null,
-    remainingDays: 0,
-    createdAt: "2026-11-19T08:00:00.000Z",
-    updatedAt: "2026-12-19T18:00:00.000Z",
-  },
-];
-
-const goalsByOwner = new Map<string, CountdownGoal[]>([["guest", TEMP_PREVIEW_GOALS]]);
+const goalsByOwner = new Map<string, CountdownGoal[]>();
 const pausesByOwner = new Map<string, PausePeriod[]>();
 let activeOwnerId = "guest";
 

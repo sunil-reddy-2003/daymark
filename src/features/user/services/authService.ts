@@ -353,11 +353,18 @@ export async function requestPasswordReset(email: string): Promise<AuthResult<st
 
 export async function updateAccountProfile(
   session: AuthSession,
-  patch: { fullName?: string; email?: string; avatarPreset?: AvatarPresetId },
+  patch: {
+    fullName?: string;
+    email?: string;
+    avatarPreset?: AvatarPresetId;
+    avatarUri?: string | null;
+  },
 ): Promise<AuthResult<AuthSession>> {
   const nextName = patch.fullName !== undefined ? patch.fullName.trim() : session.user.fullName;
   const nextEmail = patch.email !== undefined ? patch.email.trim().toLowerCase() : session.user.email;
   const nextAvatar = patch.avatarPreset ?? session.user.avatarPreset;
+  const nextAvatarUri =
+    patch.avatarUri !== undefined ? patch.avatarUri : session.user.avatarUri ?? null;
 
   if (nextName.length < 2) {
     return { ok: false, error: "Full name must be at least 2 characters." };
@@ -369,7 +376,12 @@ export async function updateAccountProfile(
     const res = await safeFetchJson<unknown>("/v1/users/me", {
       method: "PATCH",
       headers: { Authorization: `Bearer ${session.accessToken}` },
-      body: JSON.stringify({ fullName: nextName, email: nextEmail, avatarPreset: nextAvatar }),
+      body: JSON.stringify({
+        fullName: nextName,
+        email: nextEmail,
+        avatarPreset: nextAvatar,
+        avatarUri: nextAvatarUri,
+      }),
     });
     if (!res.ok || !isValidUserProfile(res.data)) {
       return { ok: false, error: res.message ?? "Could not update profile." };
@@ -389,6 +401,7 @@ export async function updateAccountProfile(
     fullName: nextName,
     email: nextEmail,
     avatarPreset: nextAvatar,
+    avatarUri: nextAvatarUri,
     updatedAt: new Date().toISOString(),
   };
 

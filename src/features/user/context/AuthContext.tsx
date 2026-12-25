@@ -57,6 +57,7 @@ interface AuthContextValue {
     fullName?: string;
     email?: string;
     avatarPreset?: AvatarPresetId;
+    avatarUri?: string | null;
   }) => Promise<AuthResult<AuthSession>>;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult<string>>;
@@ -197,6 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fullName?: string;
       email?: string;
       avatarPreset?: AvatarPresetId;
+      avatarUri?: string | null;
     }): Promise<AuthResult<AuthSession>> => {
       if (!session) {
         return { ok: false, error: "Sign in to update your profile." };

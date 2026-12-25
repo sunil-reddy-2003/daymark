@@ -23,6 +23,7 @@ export interface UserProfile {
   fullName: string;
   email: string;
   avatarPreset: AvatarPresetId;
+  avatarUri?: string | null;
   createdAt: string;
   updatedAt: string;
 }

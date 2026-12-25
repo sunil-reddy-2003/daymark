@@ -40,6 +40,14 @@ function AppShell() {
   const registerUserBackHandler = useCallback((handler: (() => boolean) | null) => {
     userBackHandlerRef.current = handler;
   }, []);
+  const userResetHandlerRef = useRef<(() => void) | null>(null);
+  const registerUserResetHandler = useCallback((handler: (() => void) | null) => {
+    userResetHandlerRef.current = handler;
+  }, []);
+  const tasksResetHandlerRef = useRef<(() => void) | null>(null);
+  const registerTasksResetHandler = useCallback((handler: (() => void) | null) => {
+    tasksResetHandlerRef.current = handler;
+  }, []);
 
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
@@ -97,8 +105,8 @@ function AppShell() {
   useEffect(() => {
     if (homeComposerOpen) {
       wasComposerOpen.current = true;
-      const focusRequest = setTimeout(() => inputRef.current?.focus(), 80);
-      return () => clearTimeout(focusRequest);
+      const focusFrame = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => cancelAnimationFrame(focusFrame);
     }
     if (wasComposerOpen.current) {
       setNoteDraft("");
@@ -111,8 +119,8 @@ function AppShell() {
   useEffect(() => {
     if (goalComposer) {
       wasGoalComposerOpen.current = true;
-      const focusRequest = setTimeout(() => goalInputRef.current?.focus(), 80);
-      return () => clearTimeout(focusRequest);
+      const focusFrame = requestAnimationFrame(() => goalInputRef.current?.focus());
+      return () => cancelAnimationFrame(focusFrame);
     }
     if (wasGoalComposerOpen.current) {
       setGoalNameDraft("");
@@ -125,8 +133,8 @@ function AppShell() {
   useEffect(() => {
     if (dailyComposer) {
       wasDailyComposerOpen.current = true;
-      const focusRequest = setTimeout(() => dailyInputRef.current?.focus(), 80);
-      return () => clearTimeout(focusRequest);
+      const focusFrame = requestAnimationFrame(() => dailyInputRef.current?.focus());
+      return () => cancelAnimationFrame(focusFrame);
     }
     if (wasDailyComposerOpen.current) {
       setDailyDraft("");
@@ -169,6 +177,14 @@ function AppShell() {
     closeComposer();
     closeDailyComposer();
     closeGoalComposer();
+    if (nextTab === "user" && tab === "user") {
+      userResetHandlerRef.current?.();
+      return;
+    }
+    if (nextTab === "tasks" && tab === "tasks") {
+      tasksResetHandlerRef.current?.();
+      return;
+    }
     setMountedTabs((prev) => {
       if (prev.has(nextTab)) return prev;
       const next = new Set(prev);
@@ -176,7 +192,7 @@ function AppShell() {
       return next;
     });
     setTab(nextTab);
-  }, [closeComposer, closeDailyComposer, closeGoalComposer]);
+  }, [closeComposer, closeDailyComposer, closeGoalComposer, tab]);
   const openNewNote = useCallback(() => {
     setNoteDraft("");
     setEditingTask(null);
@@ -307,7 +323,12 @@ function AppShell() {
         <View className="relative flex-1">
           {mountedTabs.has("tasks") ? (
             <TabLayer active={tab === "tasks"}>
-              <DailyTasksScreen key={`tasks-${accountVersion}`} composerVisible={dailyComposer !== null} onOpenComposer={openDailyComposer} />
+              <DailyTasksScreen
+                key={`tasks-${accountVersion}`}
+                composerVisible={dailyComposer !== null}
+                onOpenComposer={openDailyComposer}
+                onRegisterResetHandler={registerTasksResetHandler}
+              />
             </TabLayer>
           ) : null}
           {mountedTabs.has("goals") ? (
@@ -348,19 +369,26 @@ function AppShell() {
                 statsRefreshKey={accountVersion + tasks.length + goals.length + streaks.length}
                 onAuthNavigateHome={() => handleSelectTab("home")}
                 onRegisterBackHandler={registerUserBackHandler}
+                onRegisterResetHandler={registerUserResetHandler}
               />
             </TabLayer>
           ) : null}
         </View>
         <View
-          pointerEvents={hideNavbar ? "none" : "auto"}
-          style={{ opacity: hideNavbar ? 0 : 1 }}
+          pointerEvents={hideNavbar ? "none" : "box-none"}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 20,
+            opacity: hideNavbar ? 0 : 1,
+          }}
         >
           <FloatingNavbar activeTab={tab} onSelectTab={handleSelectTab} />
         </View>
-        {dailyComposer && tab === "tasks" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
-          <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeDailyComposer} accessibilityRole="button" accessibilityLabel="Dismiss task composer" />
-          <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
+        {dailyComposer && tab === "tasks" ? (
+          <ComposerOverlay onDismiss={closeDailyComposer} dismissLabel="Dismiss task composer">
             <View className="rounded-t-[24px] px-5 pb-4 pt-3.5" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
               <View className="flex-row items-center gap-2.5">
                 <TextInput
@@ -390,11 +418,10 @@ function AppShell() {
                 validationError={dailyRepeatError}
               />
             </View>
-          </KeyboardAvoidingView>
-        </View> : null}
-        {homeComposerOpen && tab === "home" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
-          <Pressable className="absolute inset-0" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }} onPress={closeComposer} accessibilityRole="button" accessibilityLabel="Dismiss note composer" />
-          <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
+          </ComposerOverlay>
+        ) : null}
+        {homeComposerOpen && tab === "home" ? (
+          <ComposerOverlay onDismiss={closeComposer} dismissLabel="Dismiss note composer">
             <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
               <TextInput
                 ref={inputRef}
@@ -414,17 +441,13 @@ function AppShell() {
                 <Text className="text-[13px] font-bold" style={{ color: noteDraft.trim() ? "#121212" : "#81938a" }}>Save</Text>
               </Pressable>
             </View>
-          </KeyboardAvoidingView>
-        </View> : null}
-        {goalComposer && tab === "goals" ? <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
-          <Pressable
-            className="absolute inset-0"
-            style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}
-            onPress={closeGoalComposer}
-            accessibilityRole="button"
-            accessibilityLabel={goalComposer.mode === "goal" ? "Dismiss goal composer" : "Dismiss streak composer"}
-          />
-          <KeyboardAvoidingView className="absolute left-0 right-0" style={{ bottom: 0 }} behavior={Platform.OS === "ios" ? "position" : undefined} keyboardVerticalOffset={0}>
+          </ComposerOverlay>
+        ) : null}
+        {goalComposer && tab === "goals" ? (
+          <ComposerOverlay
+            onDismiss={closeGoalComposer}
+            dismissLabel={goalComposer.mode === "goal" ? "Dismiss goal composer" : "Dismiss streak composer"}
+          >
             <View className="rounded-t-[26px] px-5 pb-5 pt-5" style={{ backgroundColor: "#ebf1ed", borderTopWidth: 1, borderTopColor: "rgba(235, 241, 237, 0.95)" }} pointerEvents="auto">
               <Text className="text-[20px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
                 {goalComposer.mode === "goal"
@@ -507,44 +530,83 @@ function AppShell() {
                 </View>
               )}
             </View>
-          </KeyboardAvoidingView>
-        </View> : null}
+          </ComposerOverlay>
+        ) : null}
       </View>
     </SafeAreaView>
   </GestureHandlerRootView>;
 }
 
-function TabLayer({ active, children }: { active: boolean; children: React.ReactNode }) {
-  const progress = useSharedValue(active ? 1 : 0);
+function ComposerOverlay({
+  onDismiss,
+  dismissLabel,
+  children,
+}: {
+  onDismiss: () => void;
+  dismissLabel: string;
+  children: React.ReactNode;
+}) {
+  const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = withTiming(active ? 1 : 0, {
-      duration: active ? 220 : 160,
+    progress.value = withTiming(1, {
+      duration: 150,
       easing: Easing.out(Easing.cubic),
     });
-  }, [active, progress]);
+  }, [progress]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
+  const scrimStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * 8 }],
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 24 }],
   }));
 
   return (
-    <Animated.View
+    <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
+      <Animated.View
+        pointerEvents="box-none"
+        style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, scrimStyle]}
+      >
+        <Pressable
+          className="absolute inset-0"
+          style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}
+          onPress={onDismiss}
+          accessibilityRole="button"
+          accessibilityLabel={dismissLabel}
+        />
+      </Animated.View>
+      <KeyboardAvoidingView
+        className="absolute left-0 right-0"
+        style={{ bottom: 0 }}
+        behavior={Platform.OS === "ios" ? "position" : undefined}
+        keyboardVerticalOffset={0}
+      >
+        <Animated.View style={sheetStyle}>{children}</Animated.View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function TabLayer({ active, children }: { active: boolean; children: React.ReactNode }) {
+  return (
+    <View
       pointerEvents={active ? "auto" : "none"}
-      style={[
-        {
-          position: "absolute",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: active ? 1 : 0,
-        },
-        animatedStyle,
-      ]}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+      style={{
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        zIndex: active ? 1 : 0,
+        opacity: active ? 1 : 0,
+      }}
     >
       {children}
-    </Animated.View>
+    </View>
   );
 }

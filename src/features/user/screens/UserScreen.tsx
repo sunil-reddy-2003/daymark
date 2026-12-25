@@ -1,5 +1,12 @@
 import React, { ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -15,6 +22,7 @@ import LottieView from "lottie-react-native";
 import { useAuth } from "../context/AuthContext";
 import { useActivityStats } from "../hooks/useActivityStats";
 import { ActivityCategory, UserRoute } from "../types/user";
+import ScreenGradientBackground from "../../../components/ScreenGradientBackground";
 import SharedActivityOverlay, { CardRect, SharedCardSnapshot } from "../components/SharedActivityOverlay";
 import {
   FROSTED_CARD_STYLE,
@@ -38,6 +46,7 @@ interface UserScreenProps {
   statsRefreshKey?: number;
   onAuthNavigateHome?: () => void;
   onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
+  onRegisterResetHandler?: (handler: (() => void) | null) => void;
 }
 
 type CardData = {
@@ -70,6 +79,7 @@ export default function UserScreen({
   statsRefreshKey = 0,
   onAuthNavigateHome,
   onRegisterBackHandler,
+  onRegisterResetHandler,
 }: UserScreenProps) {
   const {
     status,
@@ -83,6 +93,8 @@ export default function UserScreen({
     dismissGuestMigration,
   } = useAuth();
   const [route, setRoute] = useState<UserRoute>("main");
+  const [subRouteClosing, setSubRouteClosing] = useState(false);
+  const closingRouteRef = useRef<UserRoute>("main");
   const [activeSnapshot, setActiveSnapshot] = useState<SharedCardSnapshot | null>(null);
   const [overlayClosing, setOverlayClosing] = useState(false);
   // the card whose arrow should animate after its detail view has minimized
@@ -113,6 +125,27 @@ export default function UserScreen({
     setLandedCategory(openedCategoryRef.current);
   }, []);
 
+  const openSubRoute = useCallback((nextRoute: UserRoute) => {
+    setSubRouteClosing(false);
+    setRoute(nextRoute);
+  }, []);
+
+  const closeSubRoute = useCallback(() => {
+    if (route === "main" || subRouteClosing) return;
+    closingRouteRef.current = route;
+    setSubRouteClosing(true);
+  }, [route, subRouteClosing]);
+
+  const finishCloseSubRoute = useCallback(() => {
+    const closed = closingRouteRef.current;
+    closingRouteRef.current = "main";
+    setRoute("main");
+    setSubRouteClosing(false);
+    if (closed === "edit_profile") {
+      refreshStats();
+    }
+  }, [refreshStats]);
+
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     if (!active) {
@@ -129,13 +162,27 @@ export default function UserScreen({
         return true;
       }
       if (route !== "main") {
-        setRoute("main");
+        closeSubRoute();
         return true;
       }
       return false;
     });
     return () => onRegisterBackHandler(null);
-  }, [active, activeSnapshot, logoutModalOpen, onRegisterBackHandler, requestCloseActivityOverlay, route]);
+  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterBackHandler, requestCloseActivityOverlay, route]);
+
+  useEffect(() => {
+    if (!onRegisterResetHandler) return;
+    if (!active) {
+      onRegisterResetHandler(null);
+      return;
+    }
+    onRegisterResetHandler(() => {
+      if (logoutModalOpen) setLogoutModalOpen(false);
+      if (activeSnapshot) requestCloseActivityOverlay();
+      if (route !== "main") closeSubRoute();
+    });
+    return () => onRegisterResetHandler(null);
+  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterResetHandler, requestCloseActivityOverlay, route]);
 
   const handleContainerLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -186,52 +233,6 @@ export default function UserScreen({
     refreshStats();
   };
 
-  if (route === "sign_in") {
-    return (
-      <View className="flex-1 pt-2">
-        <SignInView
-          onSuccess={handleAuthSuccess}
-          onGoToSignUp={() => setRoute("sign_up")}
-          onBack={() => setRoute("main")}
-        />
-      </View>
-    );
-  }
-
-  if (route === "sign_up") {
-    return (
-      <View className="flex-1 pt-2">
-        <SignUpView
-          onSuccess={handleAuthSuccess}
-          onGoToSignIn={() => setRoute("sign_in")}
-          onBack={() => setRoute("main")}
-        />
-      </View>
-    );
-  }
-
-  if (route === "edit_profile") {
-    return (
-      <EditProfileView
-        onBack={() => { setRoute("main"); refreshStats(); }}
-        onOpenSignIn={() => setRoute("sign_in")}
-      />
-    );
-  }
-
-  if (route === "settings") {
-    return <SettingsView onBack={() => setRoute("main")} />;
-  }
-
-  if (route === "change_password") {
-    return (
-      <ChangePasswordView
-        onBack={() => setRoute("main")}
-        onOpenSignIn={() => setRoute("sign_in")}
-      />
-    );
-  }
-
   const activityCards: CardData[] = [
     {
       category: "daily_tasks",
@@ -281,6 +282,9 @@ export default function UserScreen({
     <View ref={containerRef} onLayout={handleContainerLayout} className="relative flex-1">
       <ScrollView
         className="flex-1"
+        pointerEvents={route === "main" ? "auto" : "none"}
+        accessibilityElementsHidden={route !== "main"}
+        importantForAccessibility={route === "main" ? "auto" : "no-hide-descendants"}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
         showsVerticalScrollIndicator={false}
       >
@@ -294,7 +298,7 @@ export default function UserScreen({
             <Undo2 size={21} color="#121212" strokeWidth={2.2} />
           </Pressable>
           <Pressable
-            onPress={() => setRoute(status === "authenticated" ? "edit_profile" : "sign_in")}
+            onPress={() => openSubRoute(status === "authenticated" ? "edit_profile" : "sign_in")}
             accessibilityRole="button"
             accessibilityLabel={status === "authenticated" ? "Edit profile" : "Sign in"}
             className="h-10 w-10 items-center justify-center active:opacity-60"
@@ -307,6 +311,7 @@ export default function UserScreen({
           <UserAvatar
             fullName={user ? user.fullName : "Guest"}
             presetId={user?.avatarPreset ?? "sage"}
+            avatarUri={user?.avatarUri}
             size={88}
           />
           <View className="mt-3.5 flex-row items-center gap-2">
@@ -337,7 +342,7 @@ export default function UserScreen({
             <View className="mt-4 w-full max-w-[260px]">
               <PrimaryButton
                 label="Sign in / Create account"
-                onPress={() => setRoute("sign_in")}
+                onPress={() => openSubRoute("sign_in")}
               />
             </View>
           ) : null}
@@ -403,16 +408,56 @@ export default function UserScreen({
         </View>
 
         <View className="mt-5 rounded-[26px] px-4 py-1.5" style={FROSTED_CARD_STYLE}>
-          <MenuActionRow label="Edit profile" Icon={UserRoundPen} onPress={() => setRoute("edit_profile")} />
-          <MenuActionRow label="Settings" Icon={Settings} onPress={() => setRoute("settings")} />
-          <MenuActionRow label="Change password" Icon={KeyRound} onPress={() => setRoute("change_password")} />
+          <MenuActionRow label="Edit profile" Icon={UserRoundPen} onPress={() => openSubRoute("edit_profile")} />
+          <MenuActionRow label="Settings" Icon={Settings} onPress={() => openSubRoute("settings")} />
+          <MenuActionRow label="Change password" Icon={KeyRound} onPress={() => openSubRoute("change_password")} />
           {status === "authenticated" ? (
             <MenuActionRow label="Logout" Icon={LogOut} onPress={() => setLogoutModalOpen(true)} last />
           ) : (
-            <MenuActionRow label="Sign in" Icon={LogIn} onPress={() => setRoute("sign_in")} last />
+            <MenuActionRow label="Sign in" Icon={LogIn} onPress={() => openSubRoute("sign_in")} last />
           )}
         </View>
       </ScrollView>
+
+      {/* Sub-routes slide in right->left and out left->right while main ScrollView stays mounted */}
+      {route !== "main" ? (
+        <SubRouteSlideOverlay
+          width={containerSize.width}
+          closing={subRouteClosing}
+          onCloseComplete={finishCloseSubRoute}
+        >
+          <ScreenGradientBackground />
+          {route === "sign_in" ? (
+            <View className="flex-1 pt-2">
+              <SignInView
+                onSuccess={handleAuthSuccess}
+                onGoToSignUp={() => openSubRoute("sign_up")}
+                onBack={closeSubRoute}
+              />
+            </View>
+          ) : route === "sign_up" ? (
+            <View className="flex-1 pt-2">
+              <SignUpView
+                onSuccess={handleAuthSuccess}
+                onGoToSignIn={() => openSubRoute("sign_in")}
+                onBack={closeSubRoute}
+              />
+            </View>
+          ) : route === "edit_profile" ? (
+            <EditProfileView
+              onBack={closeSubRoute}
+              onOpenSignIn={() => openSubRoute("sign_in")}
+            />
+          ) : route === "settings" ? (
+            <SettingsView onBack={closeSubRoute} />
+          ) : route === "change_password" ? (
+            <ChangePasswordView
+              onBack={closeSubRoute}
+              onOpenSignIn={() => openSubRoute("sign_in")}
+            />
+          ) : null}
+        </SubRouteSlideOverlay>
+      ) : null}
 
       {activeSnapshot ? (
         <SharedActivityOverlay
@@ -575,6 +620,60 @@ function ActivityCard({
         </View>
       </Pressable>
     </View>
+  );
+}
+
+const SUB_ROUTE_OPEN_MS = 300;
+const SUB_ROUTE_CLOSE_MS = 260;
+
+function SubRouteSlideOverlay({
+  width,
+  closing,
+  onCloseComplete,
+  children,
+}: {
+  width: number;
+  closing: boolean;
+  onCloseComplete: () => void;
+  children: React.ReactNode;
+}) {
+  const safeWidth = Math.max(width, 1);
+  const translateX = useSharedValue(safeWidth);
+
+  useEffect(() => {
+    if (!closing) {
+      translateX.value = withTiming(0, {
+        duration: SUB_ROUTE_OPEN_MS,
+        easing: Easing.out(Easing.cubic),
+      });
+    } else {
+      translateX.value = withTiming(
+        safeWidth,
+        {
+          duration: SUB_ROUTE_CLOSE_MS,
+          easing: Easing.in(Easing.cubic),
+        },
+        (finished) => {
+          if (finished) runOnJS(onCloseComplete)();
+        },
+      );
+    }
+  }, [closing, onCloseComplete, safeWidth, translateX]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        { zIndex: 25, overflow: "hidden" },
+        animatedStyle,
+      ]}
+    >
+      {children}
+    </Animated.View>
   );
 }
 

@@ -65,8 +65,8 @@ const COLORS = {
   shadow: "#121212",
 } as const;
 
-const NOTCH_SPRING = { damping: 24, stiffness: 190, mass: 0.85 };
-const ITEM_SPRING = { damping: 23, stiffness: 200, mass: 0.8 };
+const NOTCH_SPRING = { damping: 32, stiffness: 420, mass: 0.6 };
+const ITEM_SPRING = { damping: 30, stiffness: 440, mass: 0.55 };
 
 interface NavbarLayoutMetrics {
   activeX: number;
@@ -326,7 +326,7 @@ const NavTabItem = memo(function NavTabItem({
 
   const circleAnimatedStyle = useAnimatedStyle(() => ({
     opacity: withTiming(selected ? 1 : 0, {
-      duration: 180,
+      duration: 80,
       easing: Easing.out(Easing.quad),
     }),
     transform: [

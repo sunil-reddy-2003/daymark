@@ -189,8 +189,9 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
             onPress={onAddNote}
             accessibilityRole="button"
             accessibilityLabel="Add a task"
-            className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
+            className="absolute right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
             style={{
+              bottom: 108,
               backgroundColor: "#2d2e2b",
               borderWidth: 1,
               borderColor: "rgba(235, 241, 237, 0.35)",

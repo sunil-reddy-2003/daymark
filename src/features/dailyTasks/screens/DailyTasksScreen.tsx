@@ -27,6 +27,7 @@ interface DailyTasksScreenProps {
     initialRepeatRule: TaskRepeatRule | null,
     onSave: (title: string, repeatRule: TaskRepeatRule | null) => Promise<void>,
   ) => void;
+  onRegisterResetHandler?: (handler: (() => void) | null) => void;
 }
 
 function dateKey(date: Date): string {
@@ -50,7 +51,7 @@ const NOOP = () => undefined;
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const CALENDAR_BODY_HEIGHT = 298;
 
-export default function DailyTasksScreen({ composerVisible, onOpenComposer }: DailyTasksScreenProps) {
+export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRegisterResetHandler }: DailyTasksScreenProps) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedKey = dateKey(selectedDate);
   const { tasks, loading, error, addTask, updateTask, toggleTask, deleteTask, restoreTask, reorderTasks, refresh } = useDailyTasks(selectedKey);
@@ -157,10 +158,19 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer }: Da
     setCalendarView("days");
     setCalendarVisible(true);
   };
-  const closeCalendar = () => {
+  const closeCalendar = useCallback(() => {
     setCalendarVisible(false);
     setCalendarView("days");
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!onRegisterResetHandler) return;
+    onRegisterResetHandler(() => {
+      closeCalendar();
+      void onRefresh();
+    });
+    return () => onRegisterResetHandler(null);
+  }, [closeCalendar, onRefresh, onRegisterResetHandler]);
   const selectCalendarDate = (day: number) => {
     setSelectedDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day));
     closeCalendar();

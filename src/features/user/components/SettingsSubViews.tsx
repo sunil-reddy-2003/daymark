@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { ChevronDown, ChevronUp, Undo2 } from "lucide-react-native";
+import * as ImagePicker from "expo-image-picker";
+import { Camera, ChevronDown, ChevronUp, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { isHardwareSecureStorageAvailable } from "../services/secureStorage";
-import { AVATAR_PRESETS, AvatarPresetId } from "../types/user";
 import {
   FROSTED_CARD_STYLE,
   LabeledInput,
@@ -48,11 +48,33 @@ export function EditProfileView({
   const { user, status, updateProfile } = useAuth();
   const [nameDraft, setNameDraft] = useState(user?.fullName ?? "");
   const [emailDraft, setEmailDraft] = useState(user?.email ?? "");
-  const [avatarDraft, setAvatarDraft] = useState<AvatarPresetId>(user?.avatarPreset ?? "sage");
+  const [avatarUriDraft, setAvatarUriDraft] = useState<string | null>(user?.avatarUri ?? null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(
     null,
   );
+
+  const handlePickPhoto = async () => {
+    setFeedback(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setFeedback({ tone: "error", message: "Allow photo library access to upload an avatar." });
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setAvatarUriDraft(result.assets[0].uri);
+      }
+    } catch {
+      setFeedback({ tone: "error", message: "Could not open the photo picker on this device." });
+    }
+  };
 
   const handleSaveProfile = async () => {
     if (saving || !user) return;
@@ -62,7 +84,7 @@ export function EditProfileView({
       const result = await updateProfile({
         fullName: nameDraft,
         email: emailDraft,
-        avatarPreset: avatarDraft,
+        avatarUri: avatarUriDraft,
       });
       if (!result.ok) {
         setFeedback({ tone: "error", message: result.error ?? "Unable to save profile." });
@@ -111,28 +133,46 @@ export function EditProfileView({
         ) : (
           <>
             <View className="mb-5 items-center">
-              <UserAvatar fullName={nameDraft || user.fullName} presetId={avatarDraft} size={84} />
-              <Text className="mt-3 text-[12px] font-semibold" style={{ color: "#50605a" }}>
-                Choose avatar style
-              </Text>
-              <View className="mt-2.5 flex-row flex-wrap justify-center gap-2.5">
-                {AVATAR_PRESETS.map((preset) => {
-                  const selected = avatarDraft === preset.id;
-                  return (
-                    <Pressable
-                      key={preset.id}
-                      onPress={() => setAvatarDraft(preset.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Select ${preset.label} avatar`}
-                      className="h-9 w-9 rounded-full active:opacity-80"
-                      style={{
-                        backgroundColor: preset.backgroundColor,
-                        borderWidth: selected ? 2.5 : 1,
-                        borderColor: selected ? "#121212" : "rgba(235, 241, 237, 0.9)",
-                      }}
-                    />
-                  );
-                })}
+              <UserAvatar
+                fullName={nameDraft || user.fullName}
+                presetId="sage"
+                avatarUri={avatarUriDraft}
+                size={88}
+              />
+              <View className="mt-3 flex-row items-center gap-2.5">
+                <Pressable
+                  onPress={() => void handlePickPhoto()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Upload profile photo"
+                  className="flex-row items-center gap-1.5 rounded-xl px-3.5 py-2 active:opacity-80"
+                  style={{
+                    backgroundColor: "#b9cabe",
+                    borderWidth: 1,
+                    borderColor: "#81938a",
+                  }}
+                >
+                  <Camera size={14} color="#121212" strokeWidth={2.2} />
+                  <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
+                    {avatarUriDraft ? "Change photo" : "Upload photo"}
+                  </Text>
+                </Pressable>
+                {avatarUriDraft ? (
+                  <Pressable
+                    onPress={() => { setAvatarUriDraft(null); setFeedback(null); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove profile photo"
+                    className="rounded-xl px-3 py-2 active:opacity-75"
+                    style={{
+                      backgroundColor: "rgba(235, 241, 237, 0.7)",
+                      borderWidth: 1,
+                      borderColor: "#81938a",
+                    }}
+                  >
+                    <Text className="text-[12px] font-bold" style={{ color: "#50605a" }}>
+                      Remove
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
 

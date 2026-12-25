@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react-native";
 import { AVATAR_PRESETS, AvatarPresetId } from "../types/user";
 
@@ -30,16 +30,18 @@ export function getAvatarPreset(presetId?: AvatarPresetId) {
 export function UserAvatar({
   fullName,
   presetId,
+  avatarUri,
   size = 64,
 }: {
   fullName: string;
   presetId?: AvatarPresetId;
+  avatarUri?: string | null;
   size?: number;
 }) {
   const preset = getAvatarPreset(presetId);
   return (
     <View
-      className="items-center justify-center rounded-full"
+      className="items-center justify-center overflow-hidden rounded-full"
       style={{
         width: size,
         height: size,
@@ -48,15 +50,24 @@ export function UserAvatar({
         borderColor: "rgba(235, 241, 237, 0.9)",
       }}
     >
-      <Text
-        className="font-extrabold tracking-wide"
-        style={{
-          color: preset.foregroundColor,
-          fontSize: Math.round(size * 0.36),
-        }}
-      >
-        {getInitials(fullName)}
-      </Text>
+      {avatarUri ? (
+        <Image
+          source={{ uri: avatarUri }}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+          resizeMode="cover"
+          accessibilityLabel={`${fullName} profile photo`}
+        />
+      ) : (
+        <Text
+          className="font-extrabold tracking-wide"
+          style={{
+            color: preset.foregroundColor,
+            fontSize: Math.round(size * 0.36),
+          }}
+        >
+          {getInitials(fullName)}
+        </Text>
+      )}
     </View>
   );
 }

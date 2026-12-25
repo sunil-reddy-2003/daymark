@@ -429,14 +429,15 @@ export default function GoalsScreen({
         </View>
       </GestureDetector>
 
-      {/* Floating + button matching Home screen */}
+      {/* Floating + button above the floating navbar */}
       {!composerVisible ? (
         <Pressable
           onPress={() => onOpenComposer({ mode, streakGoal: null })}
           accessibilityRole="button"
           accessibilityLabel={mode === "goal" ? "Create a goal" : "Create a streak"}
-          className="absolute bottom-4 right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
+          className="absolute right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
           style={{
+            bottom: 108,
             backgroundColor: "#2d2e2b",
             borderWidth: 1,
             borderColor: "rgba(235, 241, 237, 0.35)",
