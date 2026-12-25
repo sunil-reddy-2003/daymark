@@ -108,6 +108,8 @@ export default function UserScreen({
   const openedCategoryRef = useRef<ActivityCategory | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 390, height: 800 });
   const containerRef = useRef<ComponentRef<typeof View> | null>(null);
+  const mainScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const lastUserTapRef = useRef<number>(0);
   const cardRefs = useRef<Partial<Record<ActivityCategory, ComponentRef<typeof View> | null>>>({});
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -211,11 +213,22 @@ export default function UserScreen({
       return;
     }
     onRegisterResetHandler(() => {
-      if (photoViewerOpen) setPhotoViewerOpen(false);
-      if (photoModalOpen) setPhotoModalOpen(false);
-      if (logoutModalOpen) setLogoutModalOpen(false);
-      if (activeSnapshot) requestCloseActivityOverlay();
-      if (route !== "main") closeSubRoute();
+      if (photoViewerOpen || photoModalOpen || logoutModalOpen || activeSnapshot || route !== "main") {
+        lastUserTapRef.current = 0;
+        if (photoViewerOpen) setPhotoViewerOpen(false);
+        if (photoModalOpen) setPhotoModalOpen(false);
+        if (logoutModalOpen) setLogoutModalOpen(false);
+        if (activeSnapshot) requestCloseActivityOverlay();
+        if (route !== "main") closeSubRoute();
+        return;
+      }
+      const now = Date.now();
+      if (now - lastUserTapRef.current <= 400) {
+        lastUserTapRef.current = 0;
+        mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+      } else {
+        lastUserTapRef.current = now;
+      }
     });
     return () => onRegisterResetHandler(null);
   }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterResetHandler, photoModalOpen, photoViewerOpen, requestCloseActivityOverlay, route]);
@@ -389,6 +402,7 @@ export default function UserScreen({
   return (
     <View ref={containerRef} onLayout={handleContainerLayout} className="relative flex-1">
       <ScrollView
+        ref={mainScrollRef}
         className="flex-1"
         pointerEvents={route === "main" ? "auto" : "none"}
         accessibilityElementsHidden={route !== "main"}
