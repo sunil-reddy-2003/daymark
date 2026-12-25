@@ -21,8 +21,6 @@ export default function DiaryScreen() {
           className="mb-3 flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
           style={{
             backgroundColor: hexToRgba(theme.surface, 0.72),
-            borderWidth: 1,
-            borderColor: hexToRgba(theme.surface, 0.9),
           }}
         >
           <Sparkles size={13} color={theme.charcoal} />

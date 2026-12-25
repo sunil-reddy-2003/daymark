@@ -208,7 +208,7 @@ export default function RepeatScheduleSection({
       >
         <Text
           className="text-[12px] font-bold"
-          style={{ color: value.frequency === "none" ? "#121212" : theme.surface }}
+          style={{ color: value.frequency === "none" ? theme.ink : theme.surface }}
         >
           {formatTriggerLabel(value)}
         </Text>
@@ -252,7 +252,7 @@ export default function RepeatScheduleSection({
               borderColor: theme.slate,
             }}
           >
-            <Text className="mb-2 text-[16px] font-extrabold" style={{ color: "#121212" }}>
+            <Text className="mb-2 text-[16px] font-extrabold" style={{ color: theme.ink }}>
               Repeat
             </Text>
             {REPEAT_OPTIONS.map((option, index) => {
@@ -284,7 +284,7 @@ export default function RepeatScheduleSection({
                   </View>
                   <Text
                     className={`text-[14px] ${selected ? "font-extrabold" : "font-semibold"}`}
-                    style={{ color: "#121212" }}
+                    style={{ color: theme.ink }}
                   >
                     {option.label}
                   </Text>
@@ -320,7 +320,7 @@ export default function RepeatScheduleSection({
               borderColor: theme.slate,
             }}
           >
-            <Text className="text-[16px] font-extrabold" style={{ color: "#121212" }}>
+            <Text className="text-[16px] font-extrabold" style={{ color: theme.ink }}>
               Custom
             </Text>
 
@@ -353,7 +353,7 @@ export default function RepeatScheduleSection({
                   style={{
                     fontSize: 10.5,
                     fontWeight: "700",
-                    color: allDaysSelected ? theme.surface : "#121212",
+                    color: allDaysSelected ? theme.surface : theme.ink,
                   }}
                 >
                   All
@@ -388,7 +388,7 @@ export default function RepeatScheduleSection({
                       style={{
                         fontSize: 10.5,
                         fontWeight: "700",
-                        color: selected ? theme.surface : "#121212",
+                        color: selected ? theme.surface : theme.ink,
                       }}
                     >
                       {item.label}
@@ -413,7 +413,7 @@ export default function RepeatScheduleSection({
                 <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   From
                 </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
+                <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: theme.ink }}>
                   {formatShortDate(draft.startDate)}
                 </Text>
               </Pressable>
@@ -432,7 +432,7 @@ export default function RepeatScheduleSection({
                 <Text className="text-[9.5px] font-semibold" style={{ color: theme.muted }}>
                   To
                 </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: "#121212" }}>
+                <Text numberOfLines={1} className="mt-0.5 text-[12px] font-bold" style={{ color: theme.ink }}>
                   {formatShortDate(draft.endDate)}
                 </Text>
               </Pressable>
@@ -499,7 +499,7 @@ export default function RepeatScheduleSection({
                 <Text className="text-[10px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
                   {pickerTarget === "start" ? "From date" : "To date"}
                 </Text>
-                <Text className="text-[16px] font-extrabold" style={{ color: "#121212" }}>
+                <Text className="text-[16px] font-extrabold" style={{ color: theme.ink }}>
                   {pickerMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
                 </Text>
               </View>
@@ -548,7 +548,7 @@ export default function RepeatScheduleSection({
                       >
                         <Text
                           className="text-[12.5px] font-semibold"
-                          style={{ color: selected ? theme.surface : isSunday ? "#B24C43" : "#121212" }}
+                          style={{ color: selected ? theme.surface : isSunday ? "#B24C43" : theme.ink }}
                         >
                           {day}
                         </Text>
@@ -565,7 +565,7 @@ export default function RepeatScheduleSection({
                 className="rounded-xl px-4 py-2 active:opacity-80"
                 style={{ backgroundColor: theme.mid }}
               >
-                <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
+                <Text className="text-[12px] font-bold" style={{ color: theme.ink }}>
                   Close
                 </Text>
               </Pressable>

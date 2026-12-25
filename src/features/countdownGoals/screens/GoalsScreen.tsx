@@ -274,11 +274,10 @@ export default function GoalsScreen({
       <View className="px-5 pb-3">
         <View
           onLayout={handleSegmentLayout}
-          className="relative flex-row rounded-2xl border"
+          className="relative flex-row rounded-2xl"
           style={{
             padding: SEGMENT_PADDING,
             backgroundColor: hexToRgba(theme.surface, 0.72),
-            borderColor: hexToRgba(theme.surface, 0.95),
           }}
         >
           {pillWidth > 0 ? (
@@ -442,8 +441,6 @@ export default function GoalsScreen({
           style={{
             bottom: 108,
             backgroundColor: theme.charcoal,
-            borderWidth: 1,
-            borderColor: hexToRgba(theme.surface, 0.35),
             shadowColor: "#121212",
             shadowOpacity: 0.25,
             shadowRadius: 10,
@@ -559,7 +556,6 @@ function StatusPillBar({
   const theme = useTheme();
   const isGood = tone === "good";
   const bg = isGood ? hexToRgba(theme.surface, 0.48) : hexToRgba(theme.charcoal, 0.88);
-  const border = isGood ? hexToRgba(theme.surface, 0.85) : hexToRgba(theme.surface, 0.22);
   const ink = isGood ? "#121212" : theme.surface;
   const divider = theme.slate;
 
@@ -568,8 +564,6 @@ function StatusPillBar({
       className="w-full flex-row items-center rounded-full px-4 py-3"
       style={{
         backgroundColor: bg,
-        borderWidth: 1,
-        borderColor: border,
       }}
     >
       <Icon size={17} color={ink} strokeWidth={2.2} />
@@ -605,7 +599,6 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
   const primaryInk = "#121212";
   const secondaryInk = theme.muted;
   const iconAccent = isPaused ? theme.muted : theme.charcoal;
-  const iconBg = isPaused ? hexToRgba(theme.slate, 0.28) : hexToRgba(theme.mid, 0.65);
   const statusColor = isPaused ? theme.muted : isCompleted ? "#121212" : theme.muted;
   const trackBg = hexToRgba(theme.slate, 0.35);
   const fillBg = isPaused ? theme.slate : theme.charcoal;
@@ -613,17 +606,14 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
       <View
-        className="rounded-[24px] border px-5 py-5"
+        className="rounded-[24px] px-5 py-5"
         style={{
           backgroundColor: hexToRgba(theme.surface, 0.48),
-          borderColor: hexToRgba(theme.surface, 0.85),
         }}
       >
         <View className="flex-row items-center justify-between">
           <View className="min-w-0 flex-1 flex-row items-center gap-3 pr-3">
-            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: iconBg, borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.7) }}>
-              <Target size={24} color={iconAccent} strokeWidth={2.2} />
-            </View>
+            <Target size={26} color={iconAccent} strokeWidth={2.2} />
             <View className="min-w-0 flex-1">
               <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                 {goal.name}
@@ -734,7 +724,6 @@ function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: Streak
   // Red and green strictly reserved for the status dots in StreakCard.
   const statusDot = checked ? "#2E9E5B" : "#D94B43";
   const statusText = checked ? "Checked In" : "Check In";
-  const flameBg = checked ? hexToRgba(theme.mid, 0.72) : hexToRgba(theme.slate, 0.28);
   const pillBg = checked ? theme.charcoal : theme.mid;
   const pillInk = checked ? theme.surface : "#121212";
   const counterBg = checked ? hexToRgba(theme.mid, 0.45) : hexToRgba(theme.surface, 0.65);
@@ -743,18 +732,15 @@ function StreakCard({ goal, index, onEdit, onCheckIn, onDelete }: { goal: Streak
   return (
     <Animated.View entering={FadeInDown.delay(index * 45).duration(240)}>
       <View
-        className="rounded-[24px] border px-5 py-5"
+        className="rounded-[24px] px-5 py-5"
         style={{
           backgroundColor: hexToRgba(theme.surface, 0.48),
-          borderColor: hexToRgba(theme.surface, 0.85),
         }}
       >
         <View className="flex-row items-center">
           <View className="min-w-0 flex-1 pr-3">
             <View className="flex-row items-center gap-3">
-              <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: flameBg, borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.7) }}>
-                <Flame size={23} color={theme.charcoal} strokeWidth={2.2} />
-              </View>
+              <Flame size={26} color={theme.charcoal} strokeWidth={2.2} />
               <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                   {goal.name}

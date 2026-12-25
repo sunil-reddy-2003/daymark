@@ -43,8 +43,7 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
   const [completedExpanded, setCompletedExpanded] = useState(false);
   const glassCardStyle = useMemo(() => ({
     backgroundColor: theme.cardBg,
-    borderColor: theme.cardBorder,
-  }), [theme.cardBg, theme.cardBorder]);
+  }), [theme.cardBg]);
   const taskDate = useMemo(() => localDateKey(new Date()), []);
   const greeting = useMemo(() => greetingForHour(new Date().getHours()), []);
   const activeTasks = useMemo(() => tasks.filter((task) => !task.completed), [tasks]);
@@ -62,7 +61,7 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
     const isLast = activeTasks[activeTasks.length - 1]?.id === item.id;
     return (
       <View
-        className={`border-l border-r px-4 ${isLast ? "rounded-b-[22px] border-b pb-2" : ""}`}
+        className={`px-4 ${isLast ? "rounded-b-[22px] pb-2" : ""}`}
         style={glassCardStyle}
       >
         <CommonNoteRow
@@ -80,7 +79,7 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
 
   const pendingCardHeader = useMemo(() => (
     <View
-      className="rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4"
+      className="rounded-t-[22px] px-4 pb-2 pt-4"
       style={glassCardStyle}
     >
       <View className="pb-1">
@@ -91,7 +90,7 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
   ), [activeTasks.length, glassCardStyle, theme.ink, theme.muted]);
 
   const completedFooter = useMemo(() => completedTasks.length ? (
-    <View className="mt-3 overflow-hidden rounded-[22px] border" style={glassCardStyle}>
+    <View className="mt-3 overflow-hidden rounded-[22px]" style={glassCardStyle}>
       <CompletedHeaderBar
         count={completedTasks.length}
         expanded={completedExpanded}
@@ -117,10 +116,10 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
   ) : undefined, [completedExpanded, completedTasks, glassCardStyle, onEditNote, removeNote, taskDate, toggleCompleted, toggleTask]);
 
   const emptyCard = (
-    <View className="min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-8" style={glassCardStyle}>
+    <View className="min-h-[236px] items-center justify-center rounded-[24px] px-6 py-8" style={glassCardStyle}>
       <View
         className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]"
-        style={{ backgroundColor: hexToRgba(theme.mid, 0.72), borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.9) }}
+        style={{ backgroundColor: hexToRgba(theme.mid, 0.72) }}
       >
         {completedTasks.length ? (
           <CheckCircle2 size={28} color={theme.charcoal} strokeWidth={1.8} />
@@ -189,8 +188,6 @@ function CommonTasksScreen({ tasks, loading, error, refresh, toggleTask, deleteT
             style={{
               bottom: 108,
               backgroundColor: theme.charcoal,
-              borderWidth: 1,
-              borderColor: hexToRgba(theme.surface, 0.35),
               shadowColor: theme.ink,
               shadowOpacity: 0.25,
               shadowRadius: 10,

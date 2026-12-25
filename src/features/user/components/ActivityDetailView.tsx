@@ -476,8 +476,6 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
               className="flex-row items-center gap-1.5 rounded-full px-3.5 py-2 active:opacity-80"
               style={{
                 backgroundColor: theme.charcoal,
-                borderWidth: 1,
-                borderColor: hexToRgba(theme.surface, 0.25),
               }}
             >
               <Text className="text-[12px] font-bold" style={{ color: theme.surface }}>
@@ -531,15 +529,15 @@ const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);  useEffec
             />
           </View>
         ) : category === "goals" ? (
-          <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
+          <View className="mt-2.5">
+            <Text className="mb-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               Mountain summits reached
             </Text>
             <GoalMountainSummitChart achievedGoals={filteredAchievedGoals} />
           </View>
         ) : category === "streaks" ? (
-          <View className="mt-4">
-            <Text className="mb-2 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
+          <View className="mt-2.5">
+            <Text className="mb-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: theme.muted }}>
               Streak garden
             </Text>
             <StreakPlantGardenChart plants={filteredStreakPlants} />
@@ -1459,10 +1457,10 @@ function GoalMountainSummitChart({
   const theme = useTheme();
   const isScrollable = achievedGoals.length > 4;
   const width = isScrollable ? Math.max(360, achievedGoals.length * 88) : 320;
-  const height = 192;
-  const baseY = 172;
-  const minPeakH = 48;
-  const maxPeakH = 128;
+  const height = 168;
+  const baseY = 160;
+  const minPeakH = 44;
+  const maxPeakH = 122;
 
   const peaks = useMemo(() => {
     const count = achievedGoals.length;
@@ -1489,7 +1487,7 @@ function GoalMountainSummitChart({
   }, [achievedGoals, isScrollable, width]);
 
   const svgNode = (
-    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMax slice">
       <Defs>
         <LinearGradient id="daymark-sky-mist" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
@@ -1585,9 +1583,7 @@ function GoalMountainSummitChart({
         className="overflow-hidden rounded-2xl"
         style={{
           backgroundColor: hexToRgba(theme.mid, 0.25),
-          borderWidth: 1,
-          borderColor: hexToRgba(theme.slate, 0.35),
-        }}
+          }}
       >
         {isScrollable ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -1598,7 +1594,7 @@ function GoalMountainSummitChart({
         )}
       </View>
 
-      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
+      <Text className="mt-1.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
         {achievedGoals.length === 0
           ? "No goals achieved in this period."
           : `${achievedGoals.length} summit${achievedGoals.length === 1 ? "" : "s"} reached · height reflects duration`}
@@ -1626,8 +1622,8 @@ function StreakPlantGardenChart({
   const theme = useTheme();
   const isScrollable = plants.length > 3;
   const width = isScrollable ? Math.max(340, plants.length * 112) : 320;
-  const height = 228;
-  const soilY = 182;
+  const height = 208;
+  const soilY = 170;
   const minStemH = 22;
   const maxPlantH = 92;
 
@@ -1751,7 +1747,7 @@ function StreakPlantGardenChart({
   }, [plants, width]);
 
   const svgNode = (
-    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <Svg width={isScrollable ? width : "100%"} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMax slice">
       <Defs>
         <LinearGradient id="daymark-garden-bg" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor={theme.surface} stopOpacity={0.95} />
@@ -1867,9 +1863,7 @@ function StreakPlantGardenChart({
         className="overflow-hidden rounded-2xl"
         style={{
           backgroundColor: hexToRgba(theme.mid, 0.25),
-          borderWidth: 1,
-          borderColor: hexToRgba(theme.slate, 0.35),
-        }}
+          }}
       >
         {isScrollable ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -1880,7 +1874,7 @@ function StreakPlantGardenChart({
         )}
       </View>
 
-      <Text className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
+      <Text className="mt-1.5 text-center text-[11px] font-semibold" style={{ color: theme.muted }}>
         {plants.length === 0
           ? "Create a streak to plant your first seed."
           : "1 leaf = 1 day · grows taller with branches from 20+ days"}

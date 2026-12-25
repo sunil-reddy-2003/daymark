@@ -411,7 +411,7 @@ function AppShell() {
         </View>
         {dailyComposer && tab === "tasks" ? (
           <ComposerOverlay onDismiss={closeDailyComposer} dismissLabel="Dismiss task composer">
-            <View className="rounded-t-[24px] px-5 pb-4 pt-3.5" style={{ backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.cardBorder }} pointerEvents="auto">
+            <View className="rounded-t-[24px] px-5 pb-4 pt-3.5" style={{ backgroundColor: theme.surface }} pointerEvents="auto">
               <View className="flex-row items-center gap-2.5">
                 <TextInput
                   ref={dailyInputRef}
@@ -444,7 +444,7 @@ function AppShell() {
         ) : null}
         {homeComposerOpen && tab === "home" ? (
           <ComposerOverlay onDismiss={closeComposer} dismissLabel="Dismiss note composer">
-            <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.cardBorder }} pointerEvents="auto">
+            <View className="flex-row items-center gap-2.5 px-5 pb-3 pt-3" style={{ backgroundColor: theme.surface }} pointerEvents="auto">
               <TextInput
                 ref={inputRef}
                 autoFocus
@@ -470,7 +470,7 @@ function AppShell() {
             onDismiss={closeGoalComposer}
             dismissLabel={goalComposer.mode === "goal" ? "Dismiss goal composer" : "Dismiss streak composer"}
           >
-            <View className="rounded-t-[26px] px-5 pb-5 pt-5" style={{ backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.cardBorder }} pointerEvents="auto">
+            <View className="rounded-t-[26px] px-5 pb-5 pt-5" style={{ backgroundColor: theme.surface }} pointerEvents="auto">
               <Text className="text-[20px] font-extrabold tracking-tight" style={{ color: theme.ink }}>
                 {goalComposer.mode === "goal"
                   ? "Create a goal"

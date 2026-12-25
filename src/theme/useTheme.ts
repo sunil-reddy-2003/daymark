@@ -52,8 +52,8 @@ export function resolveTheme(theme: AppTheme): ResolvedTheme {
     ripple,
     frostedCard: {
       backgroundColor: cardBg,
-      borderWidth: 1,
-      borderColor: cardBorder,
+      borderWidth: 0,
+      borderColor: "transparent",
     },
     inputStyle: {
       backgroundColor: theme.gradientTop,

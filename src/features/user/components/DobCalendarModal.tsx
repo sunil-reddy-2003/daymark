@@ -252,7 +252,7 @@ function DobCalendarContent({
                     accessibilityLabel="Select year and month"
                     className="items-center px-3 py-1 active:opacity-60"
                   >
-                    <Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>
+                    <Text className="text-[17px] font-extrabold" style={{ color: theme.ink }}>
                       {calendarView === "years"
                         ? `${yearPageStart} – ${yearPageStart + 11}`
                         : calendarView === "months"
@@ -326,7 +326,7 @@ function DobCalendarContent({
                                 >
                                   <Text
                                     className="text-[16px] font-bold"
-                                    style={{ color: isSelectedYear ? theme.surface : "#121212" }}
+                                    style={{ color: isSelectedYear ? theme.surface : theme.ink }}
                                   >
                                     {year}
                                   </Text>
@@ -376,7 +376,7 @@ function DobCalendarContent({
                                 >
                                   <Text
                                     className="text-[16px] font-bold"
-                                    style={{ color: isSelectedMonth ? theme.surface : "#121212" }}
+                                    style={{ color: isSelectedMonth ? theme.surface : theme.ink }}
                                   >
                                     {MONTH_LABELS[monthIndex]}
                                   </Text>
@@ -456,7 +456,7 @@ function DobCalendarContent({
                                         ? theme.surface
                                         : isSunday
                                           ? "#B24C43"
-                                          : "#121212",
+                                          : theme.ink,
                                     }}
                                   >
                                     {day}
@@ -481,7 +481,7 @@ function DobCalendarContent({
                         onClose();
                       }}
                     >
-                      <Text className="text-[12px] font-bold" style={{ color: "#121212" }}>
+                      <Text className="text-[12px] font-bold" style={{ color: theme.ink }}>
                         Clear
                       </Text>
                     </Pressable>

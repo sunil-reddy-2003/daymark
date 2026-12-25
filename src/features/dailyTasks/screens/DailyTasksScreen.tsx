@@ -236,7 +236,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     void toggleTask(id);
   }, [toggleTask]);
   const renderTask = useCallback(({ item, drag, isActive }: RenderItemParams<DailyListRow>) => {
-    if (item.kind === "completed-header") return <View className={`mx-5 mt-3 overflow-hidden ${completedExpanded ? "rounded-t-[22px] border-l border-r border-t" : "rounded-[22px] border"}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
+    if (item.kind === "completed-header") return <View className={`mx-5 mt-3 overflow-hidden ${completedExpanded ? "rounded-t-[22px]" : "rounded-[22px]"}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
       <CompletedHeaderBar
         count={completedTasks.length}
         expanded={completedExpanded}
@@ -250,12 +250,12 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     const rowIndex = sectionTasks.findIndex((t) => t.id === task.id);
     const first = rowIndex === 0;
     const last = rowIndex === sectionTasks.length - 1;
-    return <View className={`mx-5 border-l border-r px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] border-b pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
+    return <View className={`mx-5 px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
       <TaskItem task={task} onToggle={toggleFromList} onEdit={editTask} onDelete={handleDelete} drag={isCompleted || isPastDay ? NOOP : drag} isActive={!isCompleted && !isPastDay && isActive} showDivider={false} largeText showCompletedDate={isCompleted} readOnly={isPastDay} />
     </View>;
   }, [completedExpanded, completedTasks, editTask, handleDelete, isPastDay, pendingTasks, toggleFromList]);
 
-  const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4" style={{ backgroundColor: hexToRgba(theme.surface, 0.48), borderColor: hexToRgba(theme.surface, 0.85) }}>
+  const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] px-4 pb-2 pt-4" style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
     <View className="flex-row items-center justify-between">
       <View><Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Your tasks</Text><Text className="mt-0.5 text-[11px]" style={{ color: theme.muted }}>{activeTasks.length} pending</Text></View>
       {!isPastDay ? (
@@ -281,8 +281,8 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
       ) : null}
     </View>
   </View>;
-  const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-6" style={theme.frostedCard}>
-    <View className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]" style={{ backgroundColor: hexToRgba(theme.mid, 0.72), borderWidth: 1, borderColor: hexToRgba(theme.surface, 0.9) }}>
+  const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] px-6 py-6" style={theme.frostedCard}>
+    <View className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]" style={{ backgroundColor: hexToRgba(theme.mid, 0.72) }}>
       {completedTasks.length ? <CheckCircle2 size={28} color={theme.charcoal} strokeWidth={1.8} /> : <ClipboardList size={27} color={theme.charcoal} strokeWidth={1.8} />}
     </View>
     <Text className="text-center text-[17px] font-extrabold" style={{ color: "#121212" }}>{completedTasks.length ? "All tasks completed" : "No tasks yet"}</Text>
@@ -463,8 +463,6 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
         style={{
           bottom: 108,
           backgroundColor: theme.charcoal,
-          borderWidth: 1,
-          borderColor: hexToRgba(theme.surface, 0.35),
           shadowColor: "#121212",
           shadowOpacity: 0.25,
           shadowRadius: 10,
@@ -690,10 +688,9 @@ function RefreshButton({ onPress }: { onPress: () => void }) {
 
   return (
     <Pressable
-      className="h-11 w-11 items-center justify-center rounded-2xl border active:scale-95"
+      className="h-11 w-11 items-center justify-center rounded-2xl active:scale-95"
       style={{
         backgroundColor: hexToRgba(theme.surface, 0.48),
-        borderColor: hexToRgba(theme.surface, 0.85),
       }}
       onPress={handlePress}
       accessibilityRole="button"
@@ -840,8 +837,6 @@ function DailyProgressCard({
       className="mx-5 mb-5 rounded-[22px] p-4"
       style={{
         backgroundColor: theme.charcoal,
-        borderWidth: 1,
-        borderColor: hexToRgba(theme.surface, 0.2),
       }}
     >
       <View className="mb-3 flex-row items-center justify-between">

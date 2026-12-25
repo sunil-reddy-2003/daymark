@@ -209,8 +209,6 @@ export default function SharedActivityOverlay({
             {
               backgroundColor: hexToRgba(theme.surface, 0.48),
               borderRadius: 22,
-              borderWidth: 1,
-              borderColor: hexToRgba(theme.surface, 0.85),
             },
             frostedTintStyle,
           ]}
