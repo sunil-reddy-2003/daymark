@@ -5,7 +5,7 @@ import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { Info } from "lucide-react-native";
+import { CheckCircle2, Info } from "lucide-react-native";
 import DailyTasksScreen from "./src/features/dailyTasks/screens/DailyTasksScreen";
 import RepeatScheduleSection from "./src/features/dailyTasks/components/RepeatScheduleSection";
 import { TaskRepeatRule } from "./src/features/dailyTasks/types/task";
@@ -36,6 +36,23 @@ function AppShell() {
   const [tab, setTab] = useState<NavTab>("home");
   const [mountedTabs, setMountedTabs] = useState<Set<NavTab>>(() => new Set(["home"]));
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [homeToast, setHomeToast] = useState<string | null>(null);
+  const homeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showHomeToast = useCallback((message: string) => {
+    if (homeToastTimerRef.current) clearTimeout(homeToastTimerRef.current);
+    setHomeToast(message);
+    homeToastTimerRef.current = setTimeout(() => {
+      setHomeToast(null);
+      homeToastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (homeToastTimerRef.current) clearTimeout(homeToastTimerRef.current);
+    };
+  }, []);
   const userBackHandlerRef = useRef<(() => boolean) | null>(null);
   const registerUserBackHandler = useCallback((handler: (() => boolean) | null) => {
     userBackHandlerRef.current = handler;
@@ -367,7 +384,10 @@ function AppShell() {
               <UserScreen
                 active={tab === "user"}
                 statsRefreshKey={accountVersion + tasks.length + goals.length + streaks.length}
-                onAuthNavigateHome={() => handleSelectTab("home")}
+                onAuthNavigateHome={(message) => {
+                  handleSelectTab("home");
+                  if (message) showHomeToast(message);
+                }}
                 onRegisterBackHandler={registerUserBackHandler}
                 onRegisterResetHandler={registerUserResetHandler}
               />
@@ -531,6 +551,27 @@ function AppShell() {
               )}
             </View>
           </ComposerOverlay>
+        ) : null}
+        {homeToast && tab === "home" ? (
+          <View
+            pointerEvents="none"
+            className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
+            style={{
+              bottom: 108,
+              zIndex: 30,
+              backgroundColor: "#2d2e2b",
+              shadowColor: "#121212",
+              shadowOpacity: 0.2,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 6,
+            }}
+          >
+            <CheckCircle2 size={17} color="#b9cabe" strokeWidth={2.4} />
+            <Text className="flex-1 text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+              {homeToast}
+            </Text>
+          </View>
         ) : null}
       </View>
     </SafeAreaView>

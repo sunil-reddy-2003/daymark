@@ -50,12 +50,22 @@ interface AuthContextValue {
   isRemoteAuth: boolean;
   guestDataAvailable: boolean;
   guestMigrationDismissed: boolean;
-  signUp: (fullName: string, email: string, password: string) => Promise<AuthResult<AuthSession>>;
+  signUp: (
+    firstName: string,
+    lastName: string,
+    email: string,
+    password: string,
+  ) => Promise<AuthResult<AuthSession>>;
   signIn: (email: string, password: string) => Promise<AuthResult<AuthSession>>;
   signOut: () => Promise<void>;
   updateProfile: (patch: {
     fullName?: string;
+    firstName?: string;
+    lastName?: string;
     email?: string;
+    dateOfBirth?: string | null;
+    phoneCountryCode?: string | null;
+    phoneNumber?: string | null;
     avatarPreset?: AvatarPresetId;
     avatarUri?: string | null;
   }) => Promise<AuthResult<AuthSession>>;
@@ -125,13 +135,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = useCallback(
-    async (fullName: string, email: string, password: string): Promise<AuthResult<AuthSession>> => {
+    async (
+      firstName: string,
+      lastName: string,
+      email: string,
+      password: string,
+    ): Promise<AuthResult<AuthSession>> => {
       if (inFlightRef.current) {
         return { ok: false, error: "Please wait for the current request to finish." };
       }
       inFlightRef.current = true;
       try {
-        const result = await registerAccount(fullName, email, password);
+        const result = await registerAccount(firstName, lastName, email, password);
         if (result.ok && result.data) {
           applyDataOwner(result.data.user.id);
           const prefs = await loadPreferencesForOwner(result.data.user.id);
@@ -196,7 +211,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = useCallback(
     async (patch: {
       fullName?: string;
+      firstName?: string;
+      lastName?: string;
       email?: string;
+      dateOfBirth?: string | null;
+      phoneCountryCode?: string | null;
+      phoneNumber?: string | null;
       avatarPreset?: AvatarPresetId;
       avatarUri?: string | null;
     }): Promise<AuthResult<AuthSession>> => {

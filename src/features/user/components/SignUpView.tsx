@@ -59,7 +59,10 @@ export default function SignUpView({ onSuccess, onGoToSignIn, onBack }: SignUpVi
 
     setSubmitting(true);
     try {
-      const result = await signUp(fullName, email, password);
+      const parts = fullName.trim().split(/\s+/).filter(Boolean);
+      const first = parts[0] ?? "";
+      const last = parts.slice(1).join(" ");
+      const result = await signUp(first, last, email, password);
       if (!result.ok) {
         setError(result.error ?? "Unable to create your account.");
         return;
@@ -93,7 +96,7 @@ export default function SignUpView({ onSuccess, onGoToSignIn, onBack }: SignUpVi
 
       <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
         <Text className="text-[22px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
-          Create your account
+          Sign up
         </Text>
         <Text className="mb-4 mt-1 text-[13px] leading-5" style={{ color: "#50605a" }}>
           Keep your tasks, goals, and preferences neatly scoped to your account.
@@ -179,7 +182,7 @@ export default function SignUpView({ onSuccess, onGoToSignIn, onBack }: SignUpVi
         />
 
         <PrimaryButton
-          label="Create account"
+          label="Sign up"
           onPress={() => void handleSignUp()}
           loading={submitting}
         />

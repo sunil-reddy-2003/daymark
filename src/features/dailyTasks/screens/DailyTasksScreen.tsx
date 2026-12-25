@@ -72,7 +72,24 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     ...(completedExpanded ? completedTasks.map((task): DailyListRow => ({ kind: "task", task })) : []),
   ], [completedExpanded, completedTasks, pendingTasks]);
   const progress = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
-  const todayKey = dateKey(new Date());
+  const todayDate = new Date();
+  const todayKey = dateKey(todayDate);
+  const yesterdayKey = dateKey(shiftDate(todayDate, -1));
+  const tomorrowKey = dateKey(shiftDate(todayDate, 1));
+  const isToday = selectedKey === todayKey;
+  const isPastDay = selectedKey < todayKey;
+  const headerTitle = isToday
+    ? "Today"
+    : selectedKey === yesterdayKey
+      ? "Yesterday"
+      : selectedKey === tomorrowKey
+        ? "Tomorrow"
+        : selectedDate.toLocaleDateString("en-IN", { weekday: "long" });
+  const dateContainerStyle = isToday
+    ? { backgroundColor: "#121212", borderColor: "#121212" }
+    : GLASS_CARD;
+  const dateTextColor = isToday ? "#ebf1ed" : "#121212";
+  const dateChevronColor = isToday ? "#ebf1ed" : "#2d2e2b";
 
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
   useEffect(() => {
@@ -234,32 +251,34 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     const first = rowIndex === 0;
     const last = rowIndex === sectionTasks.length - 1;
     return <View className={`mx-5 border-l border-r px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] border-b pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: "rgba(235, 241, 237, 0.48)", borderColor: "rgba(235, 241, 237, 0.85)" }}>
-      <TaskItem task={task} onToggle={toggleFromList} onEdit={editTask} onDelete={handleDelete} drag={isCompleted ? NOOP : drag} isActive={!isCompleted && isActive} showDivider={false} largeText showCompletedDate={isCompleted} />
+      <TaskItem task={task} onToggle={toggleFromList} onEdit={editTask} onDelete={handleDelete} drag={isCompleted || isPastDay ? NOOP : drag} isActive={!isCompleted && !isPastDay && isActive} showDivider={false} largeText showCompletedDate={isCompleted} readOnly={isPastDay} />
     </View>;
-  }, [completedExpanded, completedTasks, editTask, handleDelete, pendingTasks, toggleFromList]);
+  }, [completedExpanded, completedTasks, editTask, handleDelete, isPastDay, pendingTasks, toggleFromList]);
 
   const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] border-l border-r border-t px-4 pb-2 pt-4" style={{ backgroundColor: "rgba(235, 241, 237, 0.48)", borderColor: "rgba(235, 241, 237, 0.85)" }}>
     <View className="flex-row items-center justify-between">
       <View><Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Your tasks</Text><Text className="mt-0.5 text-[11px]" style={{ color: "#50605a" }}>{activeTasks.length} pending</Text></View>
-      <Pressable
-        onPress={openNewTask}
-        accessibilityRole="button"
-        accessibilityLabel="Add task"
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          minWidth: 74,
-          paddingHorizontal: 14,
-          paddingVertical: 8,
-          borderRadius: 12,
-          backgroundColor: "#2d2e2b",
-        }}
-        className="active:opacity-80"
-      >
-        <Plus size={14} color="#ebf1ed" strokeWidth={2.8} style={{ marginRight: 5 }} />
-        <Text style={{ fontSize: 12, fontWeight: "700", color: "#ebf1ed" }}>Add</Text>
-      </Pressable>
+      {!isPastDay ? (
+        <Pressable
+          onPress={openNewTask}
+          accessibilityRole="button"
+          accessibilityLabel="Add task"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            minWidth: 74,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            borderRadius: 12,
+            backgroundColor: "#2d2e2b",
+          }}
+          className="active:opacity-80"
+        >
+          <Plus size={14} color="#ebf1ed" strokeWidth={2.8} style={{ marginRight: 5 }} />
+          <Text style={{ fontSize: 12, fontWeight: "700", color: "#ebf1ed" }}>Add</Text>
+        </Pressable>
+      ) : null}
     </View>
   </View>;
   const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] border px-6 py-6" style={GLASS_CARD}>
@@ -267,40 +286,42 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
       {completedTasks.length ? <CheckCircle2 size={28} color="#2d2e2b" strokeWidth={1.8} /> : <ClipboardList size={27} color="#2d2e2b" strokeWidth={1.8} />}
     </View>
     <Text className="text-center text-[17px] font-extrabold" style={{ color: "#121212" }}>{completedTasks.length ? "All tasks completed" : "No tasks yet"}</Text>
-    <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: "#50605a" }}>{completedTasks.length ? "Nice work!" : "Add your to-dos and keep track of them."}</Text>
-    <Pressable
-      onPress={openNewTask}
-      accessibilityRole="button"
-      accessibilityLabel="Add task"
-      style={{
-        marginTop: 16,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        minWidth: 108,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 12,
-        backgroundColor: "#2d2e2b",
-      }}
-      className="active:opacity-80"
-    >
-      <Plus size={15} color="#ebf1ed" strokeWidth={2.7} style={{ marginRight: 6 }} />
-      <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#ebf1ed" }}>Add task</Text>
-    </Pressable>
+    <Text className="mt-1.5 max-w-[250px] text-center text-[13px] leading-5" style={{ color: "#50605a" }}>{completedTasks.length ? "Nice work!" : isPastDay ? "No tasks were scheduled for this day." : "Add your to-dos and keep track of them."}</Text>
+    {!isPastDay ? (
+      <Pressable
+        onPress={openNewTask}
+        accessibilityRole="button"
+        accessibilityLabel="Add task"
+        style={{
+          marginTop: 16,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          minWidth: 108,
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          borderRadius: 12,
+          backgroundColor: "#2d2e2b",
+        }}
+        className="active:opacity-80"
+      >
+        <Plus size={15} color="#ebf1ed" strokeWidth={2.7} style={{ marginRight: 6 }} />
+        <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#ebf1ed" }}>Add task</Text>
+      </Pressable>
+    ) : null}
   </View>;
   const header = <View className="pb-1">
-    <View className="mx-5 mb-3 flex-row items-center justify-between rounded-[20px] border px-3 py-2.5" style={GLASS_CARD}>
-      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, -1))} accessibilityLabel="Previous day"><ChevronLeft size={22} color="#2d2e2b" strokeWidth={2.6} /></Pressable>
+    <View className="mx-5 mb-3 flex-row items-center justify-between rounded-[20px] border px-3 py-2.5" style={dateContainerStyle}>
+      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, -1))} accessibilityLabel="Previous day"><ChevronLeft size={22} color={dateChevronColor} strokeWidth={2.6} /></Pressable>
       <Pressable
         className="flex-1 items-center px-2 py-1 active:opacity-60"
         onPress={openCalendar}
         accessibilityRole="button"
         accessibilityLabel="Open calendar"
       >
-        <Text className="text-center text-[13px] font-bold" style={{ color: "#121212" }}>{formatDate(selectedDate)}</Text>
+        <Text className="text-center text-[13px] font-bold" style={{ color: dateTextColor }}>{formatDate(selectedDate)}</Text>
       </Pressable>
-      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, 1))} accessibilityLabel="Next day"><ChevronRight size={22} color="#2d2e2b" strokeWidth={2.6} /></Pressable>
+      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, 1))} accessibilityLabel="Next day"><ChevronRight size={22} color={dateChevronColor} strokeWidth={2.6} /></Pressable>
     </View>
     <DailyProgressCard
       completedCount={completedTasks.length}
@@ -404,7 +425,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
 
   return <GestureDetector gesture={swipeGesture}><View className="flex-1" pointerEvents={composerVisible ? "none" : "auto"}>
     <ScreenHeader
-      title={selectedKey === todayKey ? "Today" : selectedDate.toLocaleDateString("en-IN", { weekday: "long" })}
+      title={headerTitle}
       subtitle="Plan your daily focus."
       right={
         <>
@@ -419,18 +440,42 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
       data={listRows}
       keyExtractor={(item) => item.kind === "task" ? item.task.id : item.kind}
       renderItem={renderTask}
-      onDragEnd={({ data }) => { void reorderTasks(data.flatMap((row) => row.kind === "task" && !row.task.completed ? [row.task] : [])); }}
+      onDragEnd={({ data }) => {
+        if (isPastDay) return;
+        void reorderTasks(data.flatMap((row) => row.kind === "task" && !row.task.completed ? [row.task] : []));
+      }}
       activationDistance={12}
       simultaneousHandlers={swipeRef}
       ListHeaderComponent={header}
       ListEmptyComponent={undefined}
-      contentContainerStyle={{ paddingTop: 4, paddingBottom: 26, flexGrow: 1 }}
+      contentContainerStyle={{ paddingTop: 4, paddingBottom: 110, flexGrow: 1 }}
       showsVerticalScrollIndicator={false}
       alwaysBounceVertical
       overScrollMode="always"
     />}
     </Animated.View>
-    {deletedTask ? <View className="absolute bottom-4 left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ backgroundColor: "#2d2e2b" }}><Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>{deletedTask.series ? "Recurring task deleted" : "Task deleted"}</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: "#b9cabe" }}>Undo</Text></Pressable></View> : null}
+    {!composerVisible && !isPastDay ? (
+      <Pressable
+        onPress={openNewTask}
+        accessibilityRole="button"
+        accessibilityLabel="Add task"
+        className="absolute right-5 h-14 w-14 items-center justify-center rounded-2xl active:scale-95"
+        style={{
+          bottom: 108,
+          backgroundColor: "#2d2e2b",
+          borderWidth: 1,
+          borderColor: "rgba(235, 241, 237, 0.35)",
+          shadowColor: "#121212",
+          shadowOpacity: 0.25,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 5 },
+          elevation: 6,
+        }}
+      >
+        <Plus size={24} color="#ebf1ed" strokeWidth={2.5} />
+      </Pressable>
+    ) : null}
+    {deletedTask ? <View className="absolute left-5 right-5 flex-row items-center justify-between rounded-2xl px-4 py-3.5" style={{ bottom: 108, backgroundColor: "#2d2e2b" }}><Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>{deletedTask.series ? "Recurring task deleted" : "Task deleted"}</Text><Pressable onPress={() => { if (undoTimer.current) clearTimeout(undoTimer.current); void restoreTask(deletedTask); setDeletedTask(null); }}><Text className="px-2 py-1 text-[13px] font-extrabold" style={{ color: "#b9cabe" }}>Undo</Text></Pressable></View> : null}
     <Modal visible={calendarVisible} transparent animationType="fade" onRequestClose={closeCalendar}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <View className="flex-1 justify-center px-5" style={{ backgroundColor: "rgba(18, 18, 18, 0.45)" }}>

@@ -1,50 +1,70 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Check, Undo2 } from "lucide-react-native";
+import { AlertCircle, Undo2 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
-import { getPasswordChecks, validatePassword } from "../services/authService";
+import { validatePassword } from "../services/authService";
 import {
   FROSTED_CARD_STYLE,
   PasswordInput,
+  PasswordStrengthMeter,
   PrimaryButton,
-  StatusBanner,
 } from "./AuthFormFields";
 
 interface ChangePasswordViewProps {
   onBack: () => void;
   onOpenSignIn: () => void;
+  onSaveSuccess?: (message: string) => void;
 }
 
 export default function ChangePasswordView({
   onBack,
   onOpenSignIn,
+  onSaveSuccess,
 }: ChangePasswordViewProps) {
   const { status, changePassword } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [newPasswordFocused, setNewPasswordFocused] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(
-    null,
-  );
+  const [errorToast, setErrorToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const checks = getPasswordChecks(newPassword);
+  const showErrorToast = useCallback((message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setErrorToast(message);
+    toastTimerRef.current = setTimeout(() => {
+      setErrorToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const clearError = () => {
+    if (errorToast) setErrorToast(null);
+  };
 
   const handleSubmit = async () => {
     if (submitting) return;
-    setFeedback(null);
+    setErrorToast(null);
 
     if (!currentPassword) {
-      setFeedback({ tone: "error", message: "Enter your current password." });
+      showErrorToast("Enter your current password.");
       return;
     }
     const err = validatePassword(newPassword);
     if (err) {
-      setFeedback({ tone: "error", message: err });
+      setNewPasswordFocused(true);
+      showErrorToast(err);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFeedback({ tone: "error", message: "New passwords do not match." });
+      showErrorToast("New passwords do not match.");
       return;
     }
 
@@ -52,115 +72,137 @@ export default function ChangePasswordView({
     try {
       const result = await changePassword(currentPassword, newPassword);
       if (!result.ok) {
-        setFeedback({ tone: "error", message: result.error ?? "Unable to update password." });
+        showErrorToast(result.error ?? "Unable to update password.");
         return;
       }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setFeedback({ tone: "success", message: result.data ?? "Password updated." });
+      setNewPasswordFocused(false);
+      if (onSaveSuccess) {
+        onSaveSuccess("Password updated successfully");
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      <View className="mb-5 flex-row items-center gap-3">
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Back to profile"
-          className="h-10 w-10 items-center justify-center active:opacity-60"
+    <View className="flex-1">
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, paddingTop: 12 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Bar: Bare back arrow */}
+        <View className="mb-3 flex-row items-center">
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back to profile"
+            className="h-10 w-10 items-center justify-center active:opacity-60"
+          >
+            <Undo2 size={21} color="#121212" strokeWidth={2.2} />
+          </Pressable>
+        </View>
+
+        {/* Modern Minimal Header */}
+        <View className="mb-6 items-center">
+          <Text className="text-[26px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+            Change Password
+          </Text>
+          <Text className="mt-1 text-[13px]" style={{ color: "#50605a" }}>
+            Keep your account secure.
+          </Text>
+        </View>
+
+        <View className="rounded-[24px] p-5" style={FROSTED_CARD_STYLE}>
+          {status !== "authenticated" ? (
+            <View className="items-center py-4">
+              <Text className="text-center text-[15px] font-bold" style={{ color: "#121212" }}>
+                Sign in required
+              </Text>
+              <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
+                Sign in to manage or update your password.
+              </Text>
+              <View className="w-full">
+                <PrimaryButton label="Sign In / Sign Up" onPress={onOpenSignIn} />
+              </View>
+            </View>
+          ) : (
+            <>
+              <PasswordInput
+                label="Current Password"
+                value={currentPassword}
+                onChangeText={(value) => { setCurrentPassword(value); clearError(); }}
+                placeholder="Enter current password"
+                editable={!submitting}
+              />
+
+              <PasswordInput
+                label="New Password"
+                value={newPassword}
+                onChangeText={(value) => { setNewPassword(value); clearError(); }}
+                placeholder="Enter new password"
+                editable={!submitting}
+                onFocus={() => setNewPasswordFocused(true)}
+                onBlur={() => setNewPasswordFocused(false)}
+              />
+
+              {newPasswordFocused ? (
+                <PasswordStrengthMeter password={newPassword} />
+              ) : (
+                <Text className="mb-4 -mt-1.5 text-[11px]" style={{ color: "#50605a" }}>
+                  Must be at least 8 characters.
+                </Text>
+              )}
+
+              <PasswordInput
+                label="Confirm Password"
+                value={confirmPassword}
+                onChangeText={(value) => { setConfirmPassword(value); clearError(); }}
+                placeholder="Re-enter new password"
+                error={
+                  confirmPassword.length > 0 && confirmPassword !== newPassword
+                    ? "Passwords do not match."
+                    : null
+                }
+                editable={!submitting}
+              />
+
+              <View className="mt-1">
+                <PrimaryButton
+                  label="Update Password"
+                  onPress={() => void handleSubmit()}
+                  loading={submitting}
+                />
+              </View>
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      {errorToast ? (
+        <View
+          pointerEvents="none"
+          className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
+          style={{
+            bottom: 108,
+            backgroundColor: "#2d2e2b",
+            shadowColor: "#121212",
+            shadowOpacity: 0.2,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 6,
+          }}
         >
-          <Undo2 size={21} color="#121212" strokeWidth={2.2} />
-        </Pressable>
-        <Text className="text-[21px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
-          Change password
-        </Text>
-      </View>
-
-      <View className="rounded-[26px] p-5" style={FROSTED_CARD_STYLE}>
-        {status !== "authenticated" ? (
-          <View className="items-center py-4">
-            <Text className="text-center text-[15px] font-bold" style={{ color: "#121212" }}>
-              Sign in required
-            </Text>
-            <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
-              Sign in to your account to manage or update your password.
-            </Text>
-            <View className="w-full">
-              <PrimaryButton label="Sign in / Create account" onPress={onOpenSignIn} />
-            </View>
-          </View>
-        ) : (
-          <>
-            {feedback ? <StatusBanner tone={feedback.tone} message={feedback.message} /> : null}
-
-            <PasswordInput
-              label="Current password"
-              value={currentPassword}
-              onChangeText={(value) => { setCurrentPassword(value); setFeedback(null); }}
-              placeholder="Enter current password"
-              editable={!submitting}
-            />
-
-            <PasswordInput
-              label="New password"
-              value={newPassword}
-              onChangeText={(value) => { setNewPassword(value); setFeedback(null); }}
-              placeholder="Enter new password"
-              editable={!submitting}
-            />
-
-            <View className="mb-3.5 flex-row flex-wrap gap-2">
-              {checks.map((check) => (
-                <View
-                  key={check.label}
-                  className="flex-row items-center gap-1 rounded-full px-2.5 py-1"
-                  style={{
-                    backgroundColor: check.passed ? "#b9cabe" : "rgba(235, 241, 237, 0.5)",
-                    borderWidth: 1,
-                    borderColor: check.passed ? "#2d2e2b" : "#81938a",
-                  }}
-                >
-                  {check.passed ? <Check size={11} color="#121212" strokeWidth={2.6} /> : null}
-                  <Text
-                    className="text-[11px] font-semibold"
-                    style={{ color: check.passed ? "#121212" : "#50605a" }}
-                  >
-                    {check.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <PasswordInput
-              label="Confirm new password"
-              value={confirmPassword}
-              onChangeText={(value) => { setConfirmPassword(value); setFeedback(null); }}
-              placeholder="Re-enter new password"
-              error={
-                confirmPassword.length > 0 && confirmPassword !== newPassword
-                  ? "Passwords do not match."
-                  : null
-              }
-              editable={!submitting}
-            />
-
-            <PrimaryButton
-              label="Update password"
-              onPress={() => void handleSubmit()}
-              loading={submitting}
-            />
-          </>
-        )}
-      </View>
-    </ScrollView>
+          <AlertCircle size={17} color="#D94B43" strokeWidth={2.4} />
+          <Text className="flex-1 text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+            {errorToast}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 }

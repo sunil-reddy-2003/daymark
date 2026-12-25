@@ -1,16 +1,61 @@
-import React, { useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import * as ImagePicker from "expo-image-picker";
-import { Camera, ChevronDown, ChevronUp, Undo2 } from "lucide-react-native";
+import { Calendar, Camera, ChevronDown, Search, Undo2, X } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { isHardwareSecureStorageAvailable } from "../services/secureStorage";
+import DobCalendarModal from "./DobCalendarModal";
 import {
   FROSTED_CARD_STYLE,
+  FloatingLabel,
+  INPUT_STYLE,
   LabeledInput,
   PrimaryButton,
   StatusBanner,
   UserAvatar,
 } from "./AuthFormFields";
+
+interface CountryCodeOption {
+  code: string;
+  iso: string;
+  name: string;
+  flag: string;
+}
+
+const COUNTRY_CODES: CountryCodeOption[] = [
+  { code: "+91", iso: "IN", name: "India", flag: "🇮🇳" },
+  { code: "+1", iso: "US", name: "United States", flag: "🇺🇸" },
+  { code: "+44", iso: "GB", name: "United Kingdom", flag: "🇬🇧" },
+  { code: "+1", iso: "CA", name: "Canada", flag: "🇨🇦" },
+  { code: "+61", iso: "AU", name: "Australia", flag: "🇦🇺" },
+  { code: "+65", iso: "SG", name: "Singapore", flag: "🇸🇬" },
+  { code: "+971", iso: "AE", name: "United Arab Emirates", flag: "🇦🇪" },
+  { code: "+49", iso: "DE", name: "Germany", flag: "🇩🇪" },
+  { code: "+33", iso: "FR", name: "France", flag: "🇫🇷" },
+  { code: "+81", iso: "JP", name: "Japan", flag: "🇯🇵" },
+  { code: "+82", iso: "KR", name: "South Korea", flag: "🇰🇷" },
+  { code: "+60", iso: "MY", name: "Malaysia", flag: "🇲🇾" },
+  { code: "+64", iso: "NZ", name: "New Zealand", flag: "🇳🇿" },
+  { code: "+94", iso: "LK", name: "Sri Lanka", flag: "🇱🇰" },
+  { code: "+977", iso: "NP", name: "Nepal", flag: "🇳🇵" },
+  { code: "+880", iso: "BD", name: "Bangladesh", flag: "🇧🇩" },
+  { code: "+92", iso: "PK", name: "Pakistan", flag: "🇵🇰" },
+];
+
+function formatDobDisplay(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return value;
+  const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
 
 type AccordionSection =
   | "notifications"
@@ -41,18 +86,36 @@ const FAQ_ITEMS = [
 export function EditProfileView({
   onBack,
   onOpenSignIn,
+  onSaveSuccess,
 }: {
   onBack: () => void;
   onOpenSignIn: () => void;
+  onSaveSuccess?: () => void;
 }) {
   const { user, status, updateProfile } = useAuth();
-  const [nameDraft, setNameDraft] = useState(user?.fullName ?? "");
+  const [firstNameDraft, setFirstNameDraft] = useState(user?.firstName ?? "");
+  const [lastNameDraft, setLastNameDraft] = useState(user?.lastName ?? "");
   const [emailDraft, setEmailDraft] = useState(user?.email ?? "");
+  const [dobDraft, setDobDraft] = useState(user?.dateOfBirth ?? "");
+  const [dobModalOpen, setDobModalOpen] = useState(false);
+  const [countryCodeDraft, setCountryCodeDraft] = useState(user?.phoneCountryCode ?? "+91");
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
+  const [countryTriggerWidth, setCountryTriggerWidth] = useState(0);
+  const [phoneDraft, setPhoneDraft] = useState(user?.phoneNumber ?? "");
+  const [phoneFocused, setPhoneFocused] = useState(false);
   const [avatarUriDraft, setAvatarUriDraft] = useState<string | null>(user?.avatarUri ?? null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(
     null,
   );
+  const previewFullName = `${firstNameDraft.trim()} ${lastNameDraft.trim()}`.trim();
+  const selectedCountry =
+    COUNTRY_CODES.find((c) => c.code === countryCodeDraft) ?? COUNTRY_CODES[0];
+  const digitsQuery = countrySearch.replace(/\D/g, "");
+  const filteredCountries = digitsQuery
+    ? COUNTRY_CODES.filter((c) => c.code.replace(/\D/g, "").includes(digitsQuery))
+    : COUNTRY_CODES;
 
   const handlePickPhoto = async () => {
     setFeedback(null);
@@ -82,15 +145,23 @@ export function EditProfileView({
     setSaving(true);
     try {
       const result = await updateProfile({
-        fullName: nameDraft,
+        firstName: firstNameDraft,
+        lastName: lastNameDraft,
         email: emailDraft,
+        dateOfBirth: dobDraft,
+        phoneCountryCode: countryCodeDraft,
+        phoneNumber: phoneDraft,
         avatarUri: avatarUriDraft,
       });
       if (!result.ok) {
         setFeedback({ tone: "error", message: result.error ?? "Unable to save profile." });
         return;
       }
-      setFeedback({ tone: "success", message: "Profile updated." });
+      if (onSaveSuccess) {
+        onSaveSuccess();
+      } else {
+        setFeedback({ tone: "success", message: "Profile updated successfully." });
+      }
     } finally {
       setSaving(false);
     }
@@ -124,17 +195,17 @@ export function EditProfileView({
               Browsing as a Guest
             </Text>
             <Text className="mb-5 mt-1.5 text-center text-[13px] leading-5" style={{ color: "#50605a" }}>
-              Sign in or create an account to edit your name, email, and avatar style.
+              Sign in or sign up to edit your name, email, and avatar style.
             </Text>
             <View className="w-full">
-              <PrimaryButton label="Sign in / Create account" onPress={onOpenSignIn} />
+              <PrimaryButton label="Sign in / Sign up" onPress={onOpenSignIn} />
             </View>
           </View>
         ) : (
           <>
             <View className="mb-5 items-center">
               <UserAvatar
-                fullName={nameDraft || user.fullName}
+                fullName={previewFullName || user.fullName}
                 presetId="sage"
                 avatarUri={avatarUriDraft}
                 size={88}
@@ -178,15 +249,29 @@ export function EditProfileView({
 
             {feedback ? <StatusBanner tone={feedback.tone} message={feedback.message} /> : null}
 
-            <LabeledInput
-              label="Full name"
-              value={nameDraft}
-              onChangeText={(value) => { setNameDraft(value); setFeedback(null); }}
-              placeholder="Your full name"
-              autoCapitalize="words"
-              autoComplete="name"
-              maxLength={60}
-            />
+            <View className="flex-row gap-2.5">
+              <View className="flex-1">
+                <LabeledInput
+                  label="First name"
+                  value={firstNameDraft}
+                  onChangeText={(value) => { setFirstNameDraft(value); setFeedback(null); }}
+                  placeholder="eg. John"
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  maxLength={30}
+                />
+              </View>
+              <View className="flex-1">
+                <LabeledInput
+                  label="Last name"
+                  value={lastNameDraft}
+                  onChangeText={(value) => { setLastNameDraft(value); setFeedback(null); }}
+                  placeholder="eg. Francisco"
+                  autoCapitalize="words"
+                  maxLength={30}
+                />
+              </View>
+            </View>
             <LabeledInput
               label="Email address"
               value={emailDraft}
@@ -195,7 +280,211 @@ export function EditProfileView({
               keyboardType="email-address"
               autoComplete="email"
             />
+            <View className="mb-3.5">
+              <Pressable
+                onPress={() => { setDobModalOpen(true); setFeedback(null); }}
+                accessibilityRole="button"
+                accessibilityLabel="Select date of birth"
+                className="relative flex-row items-center justify-between rounded-2xl px-4 active:opacity-80"
+                style={[
+                  INPUT_STYLE,
+                  { height: 56 },
+                  dobModalOpen ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+                ]}
+              >
+                <FloatingLabel label="Date of birth (optional)" floated={Boolean(dobDraft) || dobModalOpen} />
+                <Text
+                  className="flex-1 text-[14px]"
+                  style={{
+                    color: "#121212",
+                    paddingTop: dobDraft ? 14 : 0,
+                  }}
+                >
+                  {dobDraft ? formatDobDisplay(dobDraft) : ""}
+                </Text>
+                <Calendar size={18} color="#2d2e2b" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <View className="relative mb-4" style={{ zIndex: 20 }}>
+              <View className="relative">
+                <View className="flex-row gap-2">
+                  <View
+                    style={{
+                      width: countryTriggerWidth > 0 ? countryTriggerWidth : undefined,
+                    }}
+                  >
+                    <Pressable
+                      onLayout={(event) => {
+                        const nextWidth = event.nativeEvent.layout.width;
+                        if (nextWidth > 0 && nextWidth !== countryTriggerWidth) {
+                          setCountryTriggerWidth(nextWidth);
+                        }
+                      }}
+                      onPress={() => {
+                        setCountrySearch("");
+                        setCountryPickerOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: countryPickerOpen }}
+                      accessibilityLabel={`Country code ${selectedCountry.name} ${selectedCountry.code}`}
+                      className="flex-row items-center gap-1.5 rounded-2xl px-3 active:opacity-80"
+                      style={[
+                        INPUT_STYLE,
+                        { height: 56 },
+                        countryPickerOpen ? { opacity: 0 } : null,
+                      ]}
+                    >
+                      <Text className="text-[15px]">{selectedCountry.flag}</Text>
+                      <Text className="text-[13.5px] font-bold" style={{ color: "#121212" }}>
+                        {selectedCountry.code}
+                      </Text>
+                      <ChevronDown size={14} color="#50605a" strokeWidth={2.3} />
+                    </Pressable>
+                  </View>
+                  <View
+                    className="relative flex-1 justify-center rounded-2xl"
+                    style={[
+                      INPUT_STYLE,
+                      { height: 56 },
+                      phoneFocused ? { borderColor: "#2d2e2b", borderWidth: 1.5 } : null,
+                    ]}
+                  >
+                    <FloatingLabel
+                      label="Mobile number (optional)"
+                      floated={phoneFocused || phoneDraft.length > 0}
+                    />
+                    <TextInput
+                      className="h-full px-4 text-[14px]"
+                      style={{
+                        color: "#121212",
+                        paddingTop: 22,
+                        paddingBottom: 6,
+                      }}
+                      value={phoneDraft}
+                      onChangeText={(value) => {
+                        setPhoneDraft(value.replace(/[^0-9\s-]/g, ""));
+                        setFeedback(null);
+                      }}
+                      onFocus={() => setPhoneFocused(true)}
+                      onBlur={() => setPhoneFocused(false)}
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                      maxLength={15}
+                      accessibilityLabel="Mobile number"
+                    />
+                  </View>
+                </View>
+
+                {countryPickerOpen ? (
+                  <View
+                    className="overflow-hidden rounded-2xl"
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      left: 0,
+                      width: countryTriggerWidth > 0 ? countryTriggerWidth : undefined,
+                      zIndex: 50,
+                      backgroundColor: "#ebf1ed",
+                      borderWidth: 1,
+                      borderColor: "#81938a",
+                      shadowColor: "#121212",
+                      shadowOpacity: 0.16,
+                      shadowRadius: 12,
+                      shadowOffset: { width: 0, height: -4 },
+                      elevation: 8,
+                    }}
+                  >
+                    <ScrollView
+                      style={{ maxHeight: 200 }}
+                      nestedScrollEnabled
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator={false}
+                    >
+                      {filteredCountries.length === 0 ? (
+                        <Text
+                          className="px-2 py-3 text-center text-[12px]"
+                          style={{ color: "#50605a" }}
+                        >
+                          None
+                        </Text>
+                      ) : (
+                        filteredCountries.map((item) => {
+                          const isSelected =
+                            item.code === countryCodeDraft && item.iso === selectedCountry.iso;
+                          return (
+                            <Pressable
+                              key={`${item.iso}-${item.code}`}
+                              onPress={() => {
+                                setCountryCodeDraft(item.code);
+                                setCountryPickerOpen(false);
+                                setCountrySearch("");
+                                setFeedback(null);
+                              }}
+                              className="flex-row items-center justify-center gap-1.5 px-2.5 py-2.5 active:opacity-75"
+                              style={
+                                isSelected
+                                  ? { backgroundColor: "rgba(185, 202, 190, 0.55)" }
+                                  : undefined
+                              }
+                            >
+                              <Text className="text-[15px]">{item.flag}</Text>
+                              <Text
+                                className="text-[13px] font-bold"
+                                style={{ color: "#121212" }}
+                              >
+                                {item.code}
+                              </Text>
+                            </Pressable>
+                          );
+                        })
+                      )}
+                    </ScrollView>
+                    <View
+                      className="flex-row items-center gap-1 px-2.5"
+                      style={{
+                        height: 56,
+                        borderTopWidth: 1,
+                        borderTopColor: "rgba(129, 147, 138, 0.35)",
+                      }}
+                    >
+                      <Search size={14} color="#50605a" strokeWidth={2.2} />
+                      <TextInput
+                        autoFocus
+                        className="flex-1 py-2 text-[13px]"
+                        style={{ color: "#121212" }}
+                        value={countrySearch}
+                        onChangeText={(text) => setCountrySearch(text.replace(/[^0-9]/g, ""))}
+                        placeholder="Search"
+                        placeholderTextColor="#50605a"
+                        keyboardType="number-pad"
+                        maxLength={4}
+                        accessibilityLabel="Search country code number"
+                      />
+                      {countrySearch ? (
+                        <Pressable
+                          onPress={() => setCountrySearch("")}
+                          accessibilityRole="button"
+                          accessibilityLabel="Clear search"
+                          className="h-5 w-5 items-center justify-center active:opacity-60"
+                        >
+                          <X size={12} color="#50605a" strokeWidth={2.2} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
             <PrimaryButton label="Save changes" onPress={() => void handleSaveProfile()} loading={saving} />
+
+            <DobCalendarModal
+              visible={dobModalOpen}
+              value={dobDraft}
+              onSelect={(next) => { setDobDraft(next); setFeedback(null); }}
+              onClose={() => setDobModalOpen(false)}
+            />
           </>
         )}
       </View>
@@ -365,25 +654,107 @@ function AccordionItem({
   onPress: () => void;
   children: React.ReactNode;
 }) {
+  const spread = useSharedValue(0);
+  const pulseOpacity = useSharedValue(0);
+  const progress = useSharedValue(expanded ? 1 : 0);
+  const [contentHeight, setContentHeight] = useState(0);
+
+  useEffect(() => {
+    progress.set(
+      withTiming(expanded ? 1 : 0, {
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [expanded, progress]);
+
+  const handlePress = useCallback(() => {
+    spread.set(0);
+    pulseOpacity.set(1);
+    spread.set(
+      withTiming(1, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+    pulseOpacity.set(
+      withSequence(
+        withTiming(1, { duration: 240 }),
+        withTiming(0, { duration: 140, easing: Easing.out(Easing.quad) }),
+      ),
+    );
+    onPress();
+  }, [onPress, pulseOpacity, spread]);
+
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: pulseOpacity.value,
+    transform: [{ scaleX: spread.value }],
+  }));
+
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${progress.value * 180}deg` }],
+  }));
+
+  const bodyContainerStyle = useAnimatedStyle(() => ({
+    height: contentHeight > 0 ? contentHeight * progress.value : expanded ? undefined : 0,
+    opacity: progress.value,
+    marginTop: 4 * progress.value,
+  }));
+
+  const bodyInnerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progress.value) * -6 }],
+  }));
+
   return (
-    <View className="mb-3">
+    <View className="mb-2">
       <Pressable
-        onPress={onPress}
+        onPress={handlePress}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         accessibilityLabel={title}
-        className="flex-row items-center justify-between px-1 py-3 active:opacity-75"
+        className="relative flex-row items-center justify-between overflow-hidden rounded-2xl px-2 py-3.5"
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              backgroundColor: "rgba(129, 147, 138, 0.42)",
+            },
+            rippleStyle,
+          ]}
+        />
         <Text className="text-[15px] font-bold" style={{ color: "#121212" }}>
           {title}
         </Text>
-        {expanded ? (
-          <ChevronUp size={19} color="#2d2e2b" strokeWidth={2.2} />
-        ) : (
-          <ChevronDown size={19} color="#50605a" strokeWidth={2.2} />
-        )}
+        <Animated.View style={chevronStyle}>
+          <ChevronDown size={19} color={expanded ? "#2d2e2b" : "#50605a"} strokeWidth={2.2} />
+        </Animated.View>
       </Pressable>
-      {expanded ? <View className="mt-1">{children}</View> : null}
+
+      <Animated.View
+        pointerEvents={expanded ? "auto" : "none"}
+        style={[{ overflow: "hidden" }, bodyContainerStyle]}
+      >
+        <Animated.View
+          onLayout={(event) => {
+            const measured = event.nativeEvent.layout.height;
+            if (measured > 0 && Math.abs(measured - contentHeight) > 0.5) {
+              setContentHeight(measured);
+            }
+          }}
+          style={[
+            { position: "absolute", left: 0, right: 0, top: 0 },
+            bodyInnerStyle,
+          ]}
+        >
+          {children}
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }

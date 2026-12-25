@@ -22,6 +22,7 @@ interface TaskItemProps {
   showDivider?: boolean;
   largeText?: boolean;
   showCompletedDate?: boolean;
+  readOnly?: boolean;
 }
 
 const STRIKE_DRAW_DURATION_MS = 340;
@@ -50,7 +51,7 @@ function AnimatedStrikeBar({ line, progress }: { line: StrikeLine; progress: Sha
   );
 }
 
-function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false }: TaskItemProps) {
+function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false, readOnly = false }: TaskItemProps) {
   const [titleLines, setTitleLines] = useState<StrikeLine[]>([]);
   const [pendingComplete, setPendingComplete] = useState(false);
   const strikeProgress = useSharedValue(task.completed ? 1 : 0);
@@ -108,11 +109,11 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
   const visuallyCompleted = task.completed || pendingComplete;
   const showCustomStrike = visuallyCompleted && titleLines.length > 0;
 
-  return <Pressable onLongPress={drag} delayLongPress={220} accessible={false} className={`min-h-[62px] flex-row items-center ${showDivider ? "border-b border-[#b9cabe]" : ""} py-2.5`} style={isActive ? { backgroundColor: "rgba(185, 202, 190, 0.35)" } : undefined}>
-    <Pressable onPress={handleTogglePress} onLongPress={drag} delayLongPress={220} accessibilityRole="checkbox" accessibilityState={{ checked: visuallyCompleted }} accessibilityLabel={`${visuallyCompleted ? "Mark incomplete" : "Complete"} ${task.title}`} hitSlop={8} className="mr-3 h-[23px] w-[23px] items-center justify-center rounded-full border-2" style={visuallyCompleted ? { borderColor: "#2d2e2b", backgroundColor: "#2d2e2b" } : { borderColor: "#81938a", backgroundColor: "transparent" }}>
+  return <Pressable onLongPress={readOnly ? undefined : drag} delayLongPress={220} accessible={false} className={`min-h-[62px] flex-row items-center ${showDivider ? "border-b border-[#b9cabe]" : ""} py-2.5`} style={isActive ? { backgroundColor: "rgba(185, 202, 190, 0.35)" } : undefined}>
+    <Pressable disabled={readOnly} onPress={handleTogglePress} onLongPress={readOnly ? undefined : drag} delayLongPress={220} accessibilityRole="checkbox" accessibilityState={{ checked: visuallyCompleted, disabled: readOnly }} accessibilityLabel={`${visuallyCompleted ? "Completed" : "Pending"} ${task.title}`} hitSlop={8} className="mr-3 h-[23px] w-[23px] items-center justify-center rounded-full border-2" style={visuallyCompleted ? { borderColor: "#2d2e2b", backgroundColor: "#2d2e2b" } : { borderColor: "#81938a", backgroundColor: "transparent", opacity: readOnly ? 0.6 : 1 }}>
       {visuallyCompleted ? <Check size={13} color="#ebf1ed" strokeWidth={3} /> : null}
     </Pressable>
-    <Pressable className="min-h-10 min-w-0 flex-1 justify-center py-2" onPress={() => onEdit(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}>
+    <Pressable disabled={readOnly} className="min-h-10 min-w-0 flex-1 justify-center py-2" onPress={() => onEdit(task)} onLongPress={readOnly ? undefined : drag} delayLongPress={220} accessibilityRole={readOnly ? "text" : "button"} accessibilityLabel={readOnly ? task.title : `Edit ${task.title}`}>
       <View className="relative self-start">
         <Text
           onTextLayout={handleTitleLayout}
@@ -135,9 +136,11 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
       ) : null}
       {showCompletedDate && completedTimestamp ? <Text className="mt-0.5 text-[11px] font-medium" style={{ color: "#50605a" }}>Completed on {completedTimestamp}</Text> : null}
     </Pressable>
-    <Pressable onPress={() => onDelete(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} hitSlop={8} className="ml-2 h-10 w-10 items-center justify-center rounded-xl active:opacity-70">
-      <Trash2 size={17} color="#50605a" strokeWidth={1.8} />
-    </Pressable>
+    {!readOnly ? (
+      <Pressable onPress={() => onDelete(task)} onLongPress={drag} delayLongPress={220} accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} hitSlop={8} className="ml-2 h-10 w-10 items-center justify-center rounded-xl active:opacity-70">
+        <Trash2 size={17} color="#50605a" strokeWidth={1.8} />
+      </Pressable>
+    ) : null}
   </Pressable>;
 }
 

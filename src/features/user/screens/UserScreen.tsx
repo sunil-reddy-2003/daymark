@@ -1,20 +1,26 @@
 import React, { ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
+import * as ImagePicker from "expo-image-picker";
 import {
   ArrowUpRight,
+  Camera,
+  CheckCircle2,
   ChevronRight,
+  ImagePlus,
   KeyRound,
   LogIn,
   LogOut,
   PencilLine,
   Settings,
+  Trash2,
   Undo2,
   UserRoundPen,
 } from "lucide-react-native";
@@ -32,8 +38,7 @@ import {
 } from "../components/AuthFormFields";
 import ChangePasswordView from "../components/ChangePasswordView";
 import SettingsView, { EditProfileView } from "../components/SettingsSubViews";
-import SignInView from "../components/SignInView";
-import SignUpView from "../components/SignUpView";
+import AuthView from "../components/AuthView";
 import {
   CARD_NUMBER,
   CARD_SUBTITLE,
@@ -44,7 +49,7 @@ import {
 interface UserScreenProps {
   active?: boolean;
   statsRefreshKey?: number;
-  onAuthNavigateHome?: () => void;
+  onAuthNavigateHome?: (message?: string) => void;
   onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
   onRegisterResetHandler?: (handler: (() => void) | null) => void;
 }
@@ -89,6 +94,7 @@ export default function UserScreen({
     guestDataAvailable,
     guestMigrationDismissed,
     signOut,
+    updateProfile,
     migrateGuestData,
     dismissGuestMigration,
   } = useAuth();
@@ -104,7 +110,27 @@ export default function UserScreen({
   const containerRef = useRef<ComponentRef<typeof View> | null>(null);
   const cardRefs = useRef<Partial<Record<ActivityCategory, ComponentRef<typeof View> | null>>>({});
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastMessage(message);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
   const { details, refresh: refreshStats } = useActivityStats(
     ownerId,
     statsRefreshKey + accountVersion,
@@ -153,6 +179,14 @@ export default function UserScreen({
       return;
     }
     onRegisterBackHandler(() => {
+      if (photoViewerOpen) {
+        setPhotoViewerOpen(false);
+        return true;
+      }
+      if (photoModalOpen) {
+        setPhotoModalOpen(false);
+        return true;
+      }
       if (logoutModalOpen) {
         setLogoutModalOpen(false);
         return true;
@@ -168,7 +202,7 @@ export default function UserScreen({
       return false;
     });
     return () => onRegisterBackHandler(null);
-  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterBackHandler, requestCloseActivityOverlay, route]);
+  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterBackHandler, photoModalOpen, photoViewerOpen, requestCloseActivityOverlay, route]);
 
   useEffect(() => {
     if (!onRegisterResetHandler) return;
@@ -177,12 +211,14 @@ export default function UserScreen({
       return;
     }
     onRegisterResetHandler(() => {
+      if (photoViewerOpen) setPhotoViewerOpen(false);
+      if (photoModalOpen) setPhotoModalOpen(false);
       if (logoutModalOpen) setLogoutModalOpen(false);
       if (activeSnapshot) requestCloseActivityOverlay();
       if (route !== "main") closeSubRoute();
     });
     return () => onRegisterResetHandler(null);
-  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterResetHandler, requestCloseActivityOverlay, route]);
+  }, [active, activeSnapshot, closeSubRoute, logoutModalOpen, onRegisterResetHandler, photoModalOpen, photoViewerOpen, requestCloseActivityOverlay, route]);
 
   const handleContainerLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -217,10 +253,82 @@ export default function UserScreen({
     setRoute("sign_in");
   };
 
-  const handleAuthSuccess = () => {
+  const handleAuthSuccess = (message: string) => {
     setRoute("main");
     refreshStats();
-    onAuthNavigateHome?.();
+    onAuthNavigateHome?.(message);
+  };
+
+  const handleAvatarCameraPress = () => {
+    if (status !== "authenticated") {
+      openSubRoute("sign_in");
+      return;
+    }
+    setPhotoError(null);
+    setPhotoModalOpen(true);
+  };
+
+  const handleTakePhoto = async () => {
+    setPhotoError(null);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setPhotoError("Allow camera access to take a profile photo.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        const saved = await updateProfile({ avatarUri: result.assets[0].uri });
+        if (!saved.ok) {
+          setPhotoError(saved.error ?? "Unable to save photo.");
+          return;
+        }
+        setPhotoModalOpen(false);
+      }
+    } catch {
+      setPhotoError("Camera is unavailable on this device.");
+    }
+  };
+
+  const handleUploadPhoto = async () => {
+    setPhotoError(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setPhotoError("Allow photo library access to upload a photo.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        const saved = await updateProfile({ avatarUri: result.assets[0].uri });
+        if (!saved.ok) {
+          setPhotoError(saved.error ?? "Unable to save photo.");
+          return;
+        }
+        setPhotoModalOpen(false);
+      }
+    } catch {
+      setPhotoError("Could not open the photo picker.");
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setPhotoError(null);
+    const saved = await updateProfile({ avatarUri: null });
+    if (!saved.ok) {
+      setPhotoError(saved.error ?? "Unable to remove photo.");
+      return;
+    }
+    setPhotoModalOpen(false);
   };
 
   const handleMigrateGuest = () => {
@@ -308,12 +416,35 @@ export default function UserScreen({
         </View>
 
         <View className="mb-6 mt-2 items-center">
-          <UserAvatar
-            fullName={user ? user.fullName : "Guest"}
-            presetId={user?.avatarPreset ?? "sage"}
-            avatarUri={user?.avatarUri}
-            size={88}
-          />
+          <View className="relative">
+            <Pressable
+              onPress={() => setPhotoViewerOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="View profile photo"
+              className="active:opacity-90"
+            >
+              <UserAvatar
+                fullName={user ? user.fullName : "Guest"}
+                presetId="sage"
+                avatarUri={user?.avatarUri}
+                size={88}
+              />
+            </Pressable>
+            <Pressable
+              onPress={handleAvatarCameraPress}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+              className="absolute bottom-0 right-0 h-[26px] w-[26px] items-center justify-center rounded-full active:opacity-80"
+              style={{
+                backgroundColor: "#2d2e2b",
+                borderWidth: 2,
+                borderColor: "#ebf1ed",
+              }}
+            >
+              <Camera size={12} color="#ebf1ed" strokeWidth={2.2} />
+            </Pressable>
+          </View>
           <View className="mt-3.5 flex-row items-center gap-2">
             <Text
               numberOfLines={1}
@@ -341,7 +472,7 @@ export default function UserScreen({
           {status !== "authenticated" ? (
             <View className="mt-4 w-full max-w-[260px]">
               <PrimaryButton
-                label="Sign in / Create account"
+                label="Sign in / Sign up"
                 onPress={() => openSubRoute("sign_in")}
               />
             </View>
@@ -407,7 +538,7 @@ export default function UserScreen({
           {renderCard(activityCards[4])}
         </View>
 
-        <View className="mt-5 rounded-[26px] px-4 py-1.5" style={FROSTED_CARD_STYLE}>
+        <View className="mt-5 overflow-hidden rounded-[26px]" style={FROSTED_CARD_STYLE}>
           <MenuActionRow label="Edit profile" Icon={UserRoundPen} onPress={() => openSubRoute("edit_profile")} />
           <MenuActionRow label="Settings" Icon={Settings} onPress={() => openSubRoute("settings")} />
           <MenuActionRow label="Change password" Icon={KeyRound} onPress={() => openSubRoute("change_password")} />
@@ -427,26 +558,21 @@ export default function UserScreen({
           onCloseComplete={finishCloseSubRoute}
         >
           <ScreenGradientBackground />
-          {route === "sign_in" ? (
-            <View className="flex-1 pt-2">
-              <SignInView
-                onSuccess={handleAuthSuccess}
-                onGoToSignUp={() => openSubRoute("sign_up")}
-                onBack={closeSubRoute}
-              />
-            </View>
-          ) : route === "sign_up" ? (
-            <View className="flex-1 pt-2">
-              <SignUpView
-                onSuccess={handleAuthSuccess}
-                onGoToSignIn={() => openSubRoute("sign_in")}
-                onBack={closeSubRoute}
-              />
-            </View>
+          {route === "sign_in" || route === "sign_up" ? (
+            <AuthView
+              mode={route}
+              onModeChange={(nextMode) => setRoute(nextMode)}
+              onSuccess={handleAuthSuccess}
+              onBack={closeSubRoute}
+            />
           ) : route === "edit_profile" ? (
             <EditProfileView
               onBack={closeSubRoute}
               onOpenSignIn={() => openSubRoute("sign_in")}
+              onSaveSuccess={() => {
+                closeSubRoute();
+                showToast("Profile updated successfully");
+              }}
             />
           ) : route === "settings" ? (
             <SettingsView onBack={closeSubRoute} />
@@ -454,9 +580,34 @@ export default function UserScreen({
             <ChangePasswordView
               onBack={closeSubRoute}
               onOpenSignIn={() => openSubRoute("sign_in")}
+              onSaveSuccess={(message) => {
+                closeSubRoute();
+                showToast(message);
+              }}
             />
           ) : null}
         </SubRouteSlideOverlay>
+      ) : null}
+
+      {toastMessage ? (
+        <View
+          pointerEvents="none"
+          className="absolute left-5 right-5 flex-row items-center gap-2.5 rounded-2xl px-4 py-3.5"
+          style={{
+            bottom: 108,
+            backgroundColor: "#2d2e2b",
+            shadowColor: "#121212",
+            shadowOpacity: 0.2,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 6,
+          }}
+        >
+          <CheckCircle2 size={17} color="#b9cabe" strokeWidth={2.4} />
+          <Text className="text-[13px] font-semibold" style={{ color: "#ebf1ed" }}>
+            {toastMessage}
+          </Text>
+        </View>
       ) : null}
 
       {activeSnapshot ? (
@@ -470,6 +621,143 @@ export default function UserScreen({
           onCloseComplete={finishCloseActivityOverlay}
         />
       ) : null}
+
+      <Modal
+        visible={photoViewerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPhotoViewerOpen(false)}
+      >
+        <View
+          className="flex-1 items-center justify-center"
+          style={{ backgroundColor: "rgba(18, 18, 18, 0.94)" }}
+        >
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setPhotoViewerOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close profile photo"
+          />
+          <Pressable
+            onPress={() => setPhotoViewerOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            className="absolute left-5 top-12 z-10 h-11 w-11 items-center justify-center active:opacity-60"
+          >
+            <Undo2 size={24} color="#ebf1ed" strokeWidth={2.2} />
+          </Pressable>
+          <View onStartShouldSetResponder={() => true}>
+            {user?.avatarUri ? (
+              <Image
+                source={{ uri: user.avatarUri }}
+                style={{
+                  width: Math.min(containerSize.width - 32, 340),
+                  height: Math.min(containerSize.width - 32, 340),
+                  borderRadius: 24,
+                }}
+                resizeMode="cover"
+                accessibilityLabel={`${user.fullName} profile photo`}
+              />
+            ) : (
+              <UserAvatar
+                fullName={user ? user.fullName : "Guest"}
+                presetId="sage"
+                size={220}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={photoModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPhotoModalOpen(false)}
+      >
+        <View
+          className="flex-1 items-center justify-center px-6"
+          style={{ backgroundColor: "rgba(18, 18, 18, 0.5)" }}
+        >
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setPhotoModalOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close photo options"
+          />
+          <View
+            className="w-full max-w-[320px] rounded-[24px] p-5"
+            style={{ backgroundColor: "#ebf1ed", borderWidth: 1, borderColor: "#81938a" }}
+          >
+            <Text className="mb-3 text-[18px] font-extrabold tracking-tight" style={{ color: "#121212" }}>
+              Profile photo
+            </Text>
+
+            {photoError ? <StatusBanner tone="error" message={photoError} /> : null}
+
+            <Pressable
+              onPress={() => void handleTakePhoto()}
+              accessibilityRole="button"
+              accessibilityLabel="Take photo with camera"
+              className="flex-row items-center gap-3 py-3.5 active:opacity-75"
+              style={{ borderBottomWidth: 1, borderBottomColor: "rgba(129, 147, 138, 0.3)" }}
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "#b9cabe" }}>
+                <Camera size={17} color="#121212" strokeWidth={2.2} />
+              </View>
+              <Text className="text-[14px] font-bold" style={{ color: "#121212" }}>
+                Take photo
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleUploadPhoto()}
+              accessibilityRole="button"
+              accessibilityLabel="Upload photo from gallery"
+              className="flex-row items-center gap-3 py-3.5 active:opacity-75"
+              style={{
+                borderBottomWidth: user?.avatarUri ? 1 : 0,
+                borderBottomColor: "rgba(129, 147, 138, 0.3)",
+              }}
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "#b9cabe" }}>
+                <ImagePlus size={17} color="#121212" strokeWidth={2.2} />
+              </View>
+              <Text className="text-[14px] font-bold" style={{ color: "#121212" }}>
+                Upload from gallery
+              </Text>
+            </Pressable>
+
+            {user?.avatarUri ? (
+              <Pressable
+                onPress={() => void handleRemovePhoto()}
+                accessibilityRole="button"
+                accessibilityLabel="Remove profile photo"
+                className="flex-row items-center gap-3 py-3.5 active:opacity-75"
+              >
+                <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: "rgba(129, 147, 138, 0.35)" }}>
+                  <Trash2 size={17} color="#2d2e2b" strokeWidth={2.1} />
+                </View>
+                <Text className="text-[14px] font-bold" style={{ color: "#2d2e2b" }}>
+                  Remove photo
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={() => setPhotoModalOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              className="mt-3 min-h-[42px] items-center justify-center rounded-2xl active:opacity-80"
+              style={{ backgroundColor: "#b9cabe" }}
+            >
+              <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={logoutModalOpen}
@@ -688,17 +976,57 @@ function MenuActionRow({
   onPress: () => void;
   last?: boolean;
 }) {
+  const spread = useSharedValue(0);
+  const pulseOpacity = useSharedValue(0);
+
+  const handlePress = useCallback(() => {
+    spread.set(0);
+    pulseOpacity.set(1);
+    spread.set(
+      withTiming(1, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+    pulseOpacity.set(
+      withSequence(
+        withTiming(1, { duration: 240 }),
+        withTiming(0, { duration: 140, easing: Easing.out(Easing.quad) }),
+      ),
+    );
+    onPress();
+  }, [onPress, pulseOpacity, spread]);
+
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: pulseOpacity.value,
+    transform: [{ scaleX: spread.value }],
+  }));
+
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="flex-row items-center gap-3.5 py-4 active:opacity-75"
+      className="relative flex-row items-center gap-3.5 overflow-hidden px-4 py-4"
       style={{
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: "rgba(129, 147, 138, 0.3)",
       }}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: "rgba(129, 147, 138, 0.42)",
+          },
+          rippleStyle,
+        ]}
+      />
       <View
         className="h-9 w-9 items-center justify-center rounded-xl"
         style={{ backgroundColor: "rgba(185, 202, 190, 0.65)" }}

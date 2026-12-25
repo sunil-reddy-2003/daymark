@@ -21,7 +21,12 @@ export const AVATAR_PRESETS: AvatarPreset[] = [
 export interface UserProfile {
   id: string;
   fullName: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
+  dateOfBirth?: string | null;
+  phoneCountryCode?: string | null;
+  phoneNumber?: string | null;
   avatarPreset: AvatarPresetId;
   avatarUri?: string | null;
   createdAt: string;

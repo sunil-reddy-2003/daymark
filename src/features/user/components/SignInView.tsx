@@ -170,11 +170,11 @@ export default function SignInView({ onSuccess, onGoToSignUp, onBack }: SignInVi
             <Pressable
               onPress={onGoToSignUp}
               accessibilityRole="button"
-              accessibilityLabel="Create an account"
+              accessibilityLabel="Sign up"
               className="py-1 active:opacity-70"
             >
               <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
-                Create account
+                Sign up
               </Text>
             </Pressable>
           </View>

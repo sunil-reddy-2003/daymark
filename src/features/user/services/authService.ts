@@ -41,7 +41,48 @@ export const PASSWORD_POLICY = {
   requireUpper: true,
   requireLower: true,
   requireNumber: true,
+  requireSymbol: true,
 };
+
+export function splitFullName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
+
+export function validateDateOfBirth(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return "Use YYYY-MM-DD format for date of birth.";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return "Enter a valid date of birth.";
+  }
+  const today = new Date();
+  today.setHours(23, 59, 59, 999);
+  if (parsed > today) return "Date of birth cannot be in the future.";
+  if (year < 1900) return "Enter a valid year of birth.";
+  return null;
+}
+
+export function validatePhoneNumber(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) {
+    return "Enter a valid mobile number (7–15 digits).";
+  }
+  return null;
+}
 
 export function validateEmail(email: string): string | null {
   const trimmed = email.trim().toLowerCase();
@@ -65,16 +106,33 @@ export function validatePassword(password: string): string | null {
   if (PASSWORD_POLICY.requireNumber && !/[0-9]/.test(password)) {
     return "Include at least one number.";
   }
+  if (PASSWORD_POLICY.requireSymbol && !/[^A-Za-z0-9]/.test(password)) {
+    return "Include at least one symbol.";
+  }
   return null;
 }
 
 export function getPasswordChecks(password: string) {
   return [
-    { label: "8+ characters", passed: password.length >= PASSWORD_POLICY.minLength },
-    { label: "Uppercase letter", passed: /[A-Z]/.test(password) },
-    { label: "Lowercase letter", passed: /[a-z]/.test(password) },
-    { label: "Number", passed: /[0-9]/.test(password) },
+    { label: "A minimum of 8 characters", passed: password.length >= PASSWORD_POLICY.minLength },
+    { label: "Lower and uppercase letters", passed: /[a-z]/.test(password) && /[A-Z]/.test(password) },
+    { label: "At least 1 number", passed: /[0-9]/.test(password) },
+    { label: "At least 1 symbol", passed: /[^A-Za-z0-9]/.test(password) },
   ];
+}
+
+export function getPasswordStrength(password: string): {
+  score: number;
+  label: string;
+  color: string;
+  fraction: number;
+} {
+  const checks = getPasswordChecks(password);
+  const score = checks.filter((c) => c.passed).length;
+  if (score <= 1) return { score, label: "Weak", color: "#D94B43", fraction: password ? 0.25 : 0 };
+  if (score === 2) return { score, label: "Fair", color: "#C4843E", fraction: 0.5 };
+  if (score === 3) return { score, label: "Good", color: "#50605a", fraction: 0.75 };
+  return { score, label: "Very Strong", color: "#2E9E5B", fraction: 1 };
 }
 
 // Temporary in-memory registry for local-only mode. Never persisted to disk.
@@ -221,15 +279,18 @@ async function refreshRemoteSession(refreshToken: string): Promise<AuthResult<Au
 }
 
 export async function registerAccount(
-  fullName: string,
+  firstName: string,
+  lastName: string,
   email: string,
   password: string,
 ): Promise<AuthResult<AuthSession>> {
-  const trimmedName = fullName.trim();
+  const trimmedFirst = firstName.trim();
+  const trimmedLast = lastName.trim();
+  const trimmedName = `${trimmedFirst} ${trimmedLast}`.trim();
   const normalizedEmail = email.trim().toLowerCase();
 
-  if (trimmedName.length < 2) {
-    return { ok: false, error: "Enter your full name (at least 2 characters)." };
+  if (trimmedFirst.length < 2) {
+    return { ok: false, error: "Enter your first name (at least 2 characters)." };
   }
   const emailError = validateEmail(normalizedEmail);
   if (emailError) return { ok: false, error: emailError };
@@ -239,7 +300,13 @@ export async function registerAccount(
   if (isRemoteAuthConfigured) {
     const res = await safeFetchJson<unknown>("/v1/auth/register", {
       method: "POST",
-      body: JSON.stringify({ fullName: trimmedName, email: normalizedEmail, password }),
+      body: JSON.stringify({
+        firstName: trimmedFirst,
+        lastName: trimmedLast,
+        fullName: trimmedName,
+        email: normalizedEmail,
+        password,
+      }),
     });
     if (!res.ok || !isValidSession(res.data)) {
       return { ok: false, error: res.message ?? "Could not create your account." };
@@ -257,7 +324,10 @@ export async function registerAccount(
   const user: UserProfile = {
     id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     fullName: trimmedName,
+    firstName: trimmedFirst,
+    lastName: trimmedLast,
     email: normalizedEmail,
+    phoneCountryCode: "+91",
     avatarPreset: "sage",
     createdAt: now,
     updatedAt: now,
@@ -355,22 +425,65 @@ export async function updateAccountProfile(
   session: AuthSession,
   patch: {
     fullName?: string;
+    firstName?: string;
+    lastName?: string;
     email?: string;
+    dateOfBirth?: string | null;
+    phoneCountryCode?: string | null;
+    phoneNumber?: string | null;
     avatarPreset?: AvatarPresetId;
     avatarUri?: string | null;
   },
 ): Promise<AuthResult<AuthSession>> {
-  const nextName = patch.fullName !== undefined ? patch.fullName.trim() : session.user.fullName;
+  const existingParts = splitFullName(session.user.fullName);
+  const nextFirstName =
+    patch.firstName !== undefined
+      ? patch.firstName.trim()
+      : patch.fullName !== undefined
+        ? splitFullName(patch.fullName).firstName
+        : session.user.firstName ?? existingParts.firstName;
+  const nextLastName =
+    patch.lastName !== undefined
+      ? patch.lastName.trim()
+      : patch.fullName !== undefined
+        ? splitFullName(patch.fullName).lastName
+        : session.user.lastName ?? existingParts.lastName;
+  const nextName =
+    patch.firstName !== undefined || patch.lastName !== undefined
+      ? `${nextFirstName} ${nextLastName}`.trim()
+      : patch.fullName !== undefined
+        ? patch.fullName.trim()
+        : session.user.fullName;
   const nextEmail = patch.email !== undefined ? patch.email.trim().toLowerCase() : session.user.email;
+  const nextDob =
+    patch.dateOfBirth !== undefined
+      ? patch.dateOfBirth?.trim() || null
+      : session.user.dateOfBirth ?? null;
+  const nextPhoneCountryCode =
+    patch.phoneCountryCode !== undefined
+      ? patch.phoneCountryCode?.trim() || "+91"
+      : session.user.phoneCountryCode ?? "+91";
+  const nextPhone =
+    patch.phoneNumber !== undefined
+      ? patch.phoneNumber?.trim() || null
+      : session.user.phoneNumber ?? null;
   const nextAvatar = patch.avatarPreset ?? session.user.avatarPreset;
   const nextAvatarUri =
     patch.avatarUri !== undefined ? patch.avatarUri : session.user.avatarUri ?? null;
 
-  if (nextName.length < 2) {
-    return { ok: false, error: "Full name must be at least 2 characters." };
+  if (nextFirstName.length < 2) {
+    return { ok: false, error: "First name must be at least 2 characters." };
   }
   const emailError = validateEmail(nextEmail);
   if (emailError) return { ok: false, error: emailError };
+  if (nextDob) {
+    const dobError = validateDateOfBirth(nextDob);
+    if (dobError) return { ok: false, error: dobError };
+  }
+  if (nextPhone) {
+    const phoneError = validatePhoneNumber(nextPhone);
+    if (phoneError) return { ok: false, error: phoneError };
+  }
 
   if (isRemoteAuthConfigured) {
     const res = await safeFetchJson<unknown>("/v1/users/me", {
@@ -378,7 +491,12 @@ export async function updateAccountProfile(
       headers: { Authorization: `Bearer ${session.accessToken}` },
       body: JSON.stringify({
         fullName: nextName,
+        firstName: nextFirstName,
+        lastName: nextLastName,
         email: nextEmail,
+        dateOfBirth: nextDob,
+        phoneCountryCode: nextPhoneCountryCode,
+        phoneNumber: nextPhone,
         avatarPreset: nextAvatar,
         avatarUri: nextAvatarUri,
       }),
@@ -399,7 +517,12 @@ export async function updateAccountProfile(
   const updatedUser: UserProfile = {
     ...session.user,
     fullName: nextName,
+    firstName: nextFirstName,
+    lastName: nextLastName,
     email: nextEmail,
+    dateOfBirth: nextDob,
+    phoneCountryCode: nextPhoneCountryCode,
+    phoneNumber: nextPhone,
     avatarPreset: nextAvatar,
     avatarUri: nextAvatarUri,
     updatedAt: new Date().toISOString(),
