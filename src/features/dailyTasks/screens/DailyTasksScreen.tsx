@@ -13,7 +13,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Plus, RefreshCw } from "lucide-react-native";
-import { DeletedTaskSnapshot, listTaskDates } from "../data/dailyTasks";
+import { DeletedTaskSnapshot, listDailyTasksSync, listTaskDates } from "../data/dailyTasks";
+import { syncDailyTasksWidget } from "../../../widgets/dailyTasksWidgetBridge";
 import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import ScreenHeader from "../../../components/ScreenHeader";
 import TaskItem from "../components/TaskItem";
@@ -30,6 +31,13 @@ interface DailyTasksScreenProps {
     onSave: (title: string, repeatRule: TaskRepeatRule | null) => Promise<void>,
   ) => void;
   onRegisterResetHandler?: (handler: (() => void) | null) => void;
+  onRegisterWidgetActions?: (
+    actions: {
+      refresh: () => void;
+      openNewTodayTask: () => void;
+      editTodayTask: (id: string) => void;
+    } | null,
+  ) => void;
 }
 
 function dateKey(date: Date): string {
@@ -50,7 +58,7 @@ const NOOP = () => undefined;
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const CALENDAR_BODY_HEIGHT = 298;
 
-export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRegisterResetHandler }: DailyTasksScreenProps) {
+export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRegisterResetHandler, onRegisterWidgetActions }: DailyTasksScreenProps) {
   const theme = useTheme();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedKey = dateKey(selectedDate);
@@ -179,6 +187,47 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     setCalendarVisible(false);
     setCalendarView("days");
   }, []);
+
+  useEffect(() => {
+    const todayKeyValue = dateKey(new Date());
+    syncDailyTasksWidget(listDailyTasksSync(todayKeyValue));
+  }, [tasks, selectedKey]);
+
+  useEffect(() => {
+    if (!onRegisterWidgetActions) return;
+    onRegisterWidgetActions({
+      refresh: () => {
+        void refresh();
+      },
+      openNewTodayTask: () => {
+        const today = new Date();
+        const todayKeyValue = dateKey(today);
+        setSelectedDate(today);
+        setCalendarVisible(false);
+        onOpenComposer("", false, todayKeyValue, null, async (title, repeatRule) => {
+          await addTask(title, repeatRule);
+        });
+      },
+      editTodayTask: (id: string) => {
+        const today = new Date();
+        const todayKeyValue = dateKey(today);
+        setSelectedDate(today);
+        setCalendarVisible(false);
+        const target = listDailyTasksSync(todayKeyValue).find((item) => item.id === id);
+        if (!target) return;
+        onOpenComposer(
+          target.title,
+          true,
+          target.date,
+          target.repeatRule ?? null,
+          async (title, repeatRule) => {
+            await updateTask(target.id, title, repeatRule);
+          },
+        );
+      },
+    });
+    return () => onRegisterWidgetActions(null);
+  }, [addTask, onOpenComposer, onRegisterWidgetActions, refresh, updateTask]);
 
   useEffect(() => {
     if (!onRegisterResetHandler) return;

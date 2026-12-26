@@ -64,7 +64,7 @@ export function useCommonTasks() {
     }
   }, []);
 
-  const addTask = useCallback((title: string) => run(() => createCommonTask(title), "Unable to add common task."), [run]);
+  const addTask = useCallback((title: string) => run(async () => { await createCommonTask(title); }, "Unable to add common task."), [run]);
   const updateTask = useCallback((id: string, title: string) => run(() => updateCommonTask(id, title), "Unable to update common task."), [run]);
   const toggleTask = useCallback((id: string) => run(() => toggleCommonTask(id), "Unable to update common task status."), [run]);
   const deleteTask = useCallback((id: string) => run(() => deleteCommonTask(id), "Unable to delete common task."), [run]);

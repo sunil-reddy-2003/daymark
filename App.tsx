@@ -1,6 +1,6 @@
 import "./global.css";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
+import React, { ComponentRef, useCallback, useEffect, useRef, useState } from "react";
+import { AppState, BackHandler, Keyboard, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -18,6 +18,27 @@ import { useTheme } from "./src/theme/useTheme";
 import FloatingNavbar, { NavTab } from "./src/components/FloatingNavbar";
 import ScreenGradientBackground from "./src/components/ScreenGradientBackground";
 import { syncHomeNotesWidget } from "./src/widgets/homeNotesWidgetBridge";
+import { syncDailyTasksWidget } from "./src/widgets/dailyTasksWidgetBridge";
+import {
+  consumePendingWidgetStreakCheckIns,
+  consumePendingWidgetTaskActions,
+  syncIndividualGoalsNative,
+  syncIndividualStreaksNative,
+} from "./src/widgets/individualGoalWidgetsBridge";
+import {
+  createCommonTask,
+  deleteCommonTask,
+  listCommonTasks,
+  toggleCommonTask,
+  updateCommonTask,
+} from "./src/features/commonTasks/data/commonTasks";
+import {
+  createDailyTask,
+  deleteDailyTask,
+  listDailyTasksSync,
+  toggleDailyTask,
+  updateDailyTask,
+} from "./src/features/dailyTasks/data/dailyTasks";
 import { useCommonTasks } from "./src/features/commonTasks/hooks/useCommonTasks";
 import { CommonTask } from "./src/features/commonTasks/types/commonTask";
 import { useGoals } from "./src/features/countdownGoals/hooks/useGoals";
@@ -67,6 +88,23 @@ function AppShell() {
   const registerTasksResetHandler = useCallback((handler: (() => void) | null) => {
     tasksResetHandlerRef.current = handler;
   }, []);
+  const tasksWidgetActionsRef = useRef<{
+    refresh: () => void;
+    openNewTodayTask: () => void;
+    editTodayTask: (id: string) => void;
+  } | null>(null);
+  const registerTasksWidgetActions = useCallback(
+    (
+      actions: {
+        refresh: () => void;
+        openNewTodayTask: () => void;
+        editTodayTask: (id: string) => void;
+      } | null,
+    ) => {
+      tasksWidgetActionsRef.current = actions;
+    },
+    [],
+  );
 
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
@@ -229,11 +267,25 @@ function AppShell() {
     void refreshStreaks();
   }, [accountVersion, refresh, refreshGoals, refreshStreaks]);
 
+  const [widgetReconciled, setWidgetReconciled] = useState(false);
+
   useEffect(() => {
-    if (!loading) {
+    if (!loading && widgetReconciled) {
       syncHomeNotesWidget(tasks);
     }
-  }, [loading, tasks]);
+  }, [loading, tasks, widgetReconciled]);
+
+  useEffect(() => {
+    if (!goalsLoading && widgetReconciled) {
+      syncIndividualGoalsNative(goals);
+    }
+  }, [goals, goalsLoading, widgetReconciled]);
+
+  useEffect(() => {
+    if (!streaksLoading && widgetReconciled) {
+      syncIndividualStreaksNative(streaks);
+    }
+  }, [streaks, streaksLoading, widgetReconciled]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -263,22 +315,115 @@ function AppShell() {
   }, [closeComposer, closeDailyComposer, closeGoalComposer, dailyComposer, goalComposer, handleSelectTab, homeComposerOpen, tab]);
 
   useEffect(() => {
+    const syncPendingFromWidgets = async () => {
+      const checkInIds = await consumePendingWidgetStreakCheckIns();
+      for (const id of checkInIds) {
+        await checkInStreak(id);
+      }
+
+      const taskActions = await consumePendingWidgetTaskActions();
+      if (taskActions.length > 0) {
+        const tempToRealId = new Map<string, string>();
+        let touchedCommon = false;
+        let touchedDaily = false;
+        const now = new Date();
+        const fallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+        for (const action of taskActions) {
+          const actionDate = action.date || fallbackDate;
+          const resolvedId = action.id ? (tempToRealId.get(action.id) ?? action.id) : "";
+
+          if (action.kind === "common") {
+            touchedCommon = true;
+            if (action.type === "add" && action.title) {
+              const created = await createCommonTask(action.title);
+              if (action.tempId) tempToRealId.set(action.tempId, created.id);
+            } else if (action.type === "edit" && resolvedId && action.title) {
+              await updateCommonTask(resolvedId, action.title);
+            } else if (action.type === "complete" && resolvedId) {
+              const existing = (await listCommonTasks()).find((item) => item.id === resolvedId);
+              if (existing && !existing.completed) {
+                await toggleCommonTask(resolvedId);
+              }
+            } else if (action.type === "delete" && resolvedId) {
+              await deleteCommonTask(resolvedId);
+            }
+          } else {
+            touchedDaily = true;
+            if (action.type === "add" && action.title) {
+              const created = await createDailyTask(actionDate, action.title, null);
+              if (action.tempId && created) tempToRealId.set(action.tempId, created.id);
+            } else if (action.type === "edit" && resolvedId && action.title) {
+              await updateDailyTask(resolvedId, actionDate, action.title);
+            } else if (action.type === "complete" && resolvedId) {
+              const existing = listDailyTasksSync(actionDate).find((item) => item.id === resolvedId);
+              if (existing && !existing.completed) {
+                await toggleDailyTask(resolvedId, actionDate);
+              }
+            } else if (action.type === "delete" && resolvedId) {
+              await deleteDailyTask(resolvedId, actionDate);
+            }
+          }
+        }
+
+        if (touchedCommon) {
+          await refresh();
+          syncHomeNotesWidget(await listCommonTasks());
+        }
+        if (touchedDaily) {
+          syncDailyTasksWidget(listDailyTasksSync(fallbackDate));
+          tasksWidgetActionsRef.current?.refresh();
+        }
+      }
+      setWidgetReconciled(true);
+    };
+
+    void syncPendingFromWidgets();
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        void syncPendingFromWidgets();
+      }
+    });
+    return () => sub.remove();
+  }, [checkInStreak, refresh]);
+
+  useEffect(() => {
     const handleWidgetUrl = (url: string | null | undefined) => {
       if (!url) return;
       if (url.startsWith("dailio://goals")) {
         handleSelectTab("goals");
         return;
       }
+      if (url.startsWith("dailio://tasks")) {
+        handleSelectTab("tasks");
+        if (url.includes("compose=1")) {
+          requestAnimationFrame(() => tasksWidgetActionsRef.current?.openNewTodayTask());
+        } else {
+          const match = /[?&]edit=([^&]+)/.exec(url);
+          if (match?.[1]) {
+            const editId = decodeURIComponent(match[1]);
+            requestAnimationFrame(() => tasksWidgetActionsRef.current?.editTodayTask(editId));
+          }
+        }
+        return;
+      }
       if (!url.startsWith("dailio://home")) return;
       handleSelectTab("home");
       if (url.includes("compose=1")) {
         openNewNote();
+      } else {
+        const match = /[?&]edit=([^&]+)/.exec(url);
+        if (match?.[1]) {
+          const editId = decodeURIComponent(match[1]);
+          const found = tasks.find((item) => item.id === editId);
+          if (found) editNote(found);
+        }
       }
     };
     void Linking.getInitialURL().then(handleWidgetUrl);
     const subscription = Linking.addEventListener("url", ({ url }) => handleWidgetUrl(url));
     return () => subscription.remove();
-  }, [handleSelectTab, openNewNote]);
+  }, [editNote, handleSelectTab, openNewNote, tasks]);
   const saveNote = async () => {
     const title = noteDraft.trim();
     if (!title) return;
@@ -347,6 +492,7 @@ function AppShell() {
                 composerVisible={dailyComposer !== null}
                 onOpenComposer={openDailyComposer}
                 onRegisterResetHandler={registerTasksResetHandler}
+                onRegisterWidgetActions={registerTasksWidgetActions}
               />
             </TabLayer>
           ) : null}
@@ -590,6 +736,8 @@ function ComposerOverlay({
   children: React.ReactNode;
 }) {
   const progress = useSharedValue(0);
+  const keyboardOffset = useSharedValue(0);
+  const overlayRef = useRef<ComponentRef<typeof View> | null>(null);
 
   useEffect(() => {
     progress.value = withTiming(1, {
@@ -598,17 +746,68 @@ function ComposerOverlay({
     });
   }, [progress]);
 
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      const keyboardTopY = event.endCoordinates.screenY;
+      const keyboardHeight = event.endCoordinates.height;
+      const duration = Platform.OS === "ios" && event.duration ? event.duration : 160;
+      const applyOffset = (offset: number) => {
+        keyboardOffset.value = withTiming(Math.max(0, offset), {
+          duration,
+          easing: Easing.out(Easing.cubic),
+        });
+      };
+
+      if (overlayRef.current) {
+        overlayRef.current.measureInWindow((_x, y, _width, height) => {
+          const overlayBottomY = y + height;
+          // If Android resized the window (e.g. Expo Go), overlap is 0 so there is no double gap.
+          // If edge-to-edge kept the full window height (standalone APK), overlap equals the keyboard height above SafeAreaView.
+          if (keyboardTopY > 0 && overlayBottomY > 0) {
+            applyOffset(Math.round(overlayBottomY - keyboardTopY));
+          } else {
+            applyOffset(keyboardHeight);
+          }
+        });
+      } else {
+        applyOffset(keyboardHeight);
+      }
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent, (event) => {
+      const duration = Platform.OS === "ios" && event?.duration ? event.duration : 140;
+      keyboardOffset.value = withTiming(0, {
+        duration,
+        easing: Easing.out(Easing.cubic),
+      });
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [keyboardOffset]);
+
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
   }));
 
   const sheetStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * 24 }],
+    transform: [{ translateY: (1 - progress.value) * 24 - keyboardOffset.value }],
   }));
 
   return (
-    <View className="absolute inset-0 z-50" style={{ elevation: 50 }} pointerEvents="box-none">
+    <View
+      ref={overlayRef}
+      collapsable={false}
+      className="absolute inset-0 z-50"
+      style={{ elevation: 50 }}
+      pointerEvents="box-none"
+    >
       <Animated.View
         pointerEvents="box-none"
         style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, scrimStyle]}
@@ -621,14 +820,13 @@ function ComposerOverlay({
           accessibilityLabel={dismissLabel}
         />
       </Animated.View>
-      <KeyboardAvoidingView
+      <Animated.View
         className="absolute left-0 right-0"
-        style={{ bottom: 0 }}
-        behavior={Platform.OS === "ios" ? "position" : undefined}
-        keyboardVerticalOffset={0}
+        style={[{ bottom: 0 }, sheetStyle]}
+        pointerEvents="box-none"
       >
-        <Animated.View style={sheetStyle}>{children}</Animated.View>
-      </KeyboardAvoidingView>
+        {children}
+      </Animated.View>
     </View>
   );
 }

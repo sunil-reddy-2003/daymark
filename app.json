@@ -27,50 +27,14 @@
     },
     "plugins": [
       "expo-status-bar",
-      [
-        "expo-widgets",
-        {
-          "enableAndroid": true,
-          "widgets": [
-            {
-              "name": "HomeNotesWidget",
-              "displayName": "Home Notes",
-              "description": "Quickly view incomplete notes and add a new note.",
-              "android": {
-                "minWidth": 250,
-                "minHeight": 140,
-                "targetCellWidth": 4,
-                "targetCellHeight": 2,
-                "resizeMode": "both"
-              }
-            },
-            {
-              "name": "CountdownGoalWidget",
-              "displayName": "Countdown Goal",
-              "description": "Show your active countdown challenge and remaining days.",
-              "android": {
-                "minWidth": 130,
-                "minHeight": 110,
-                "targetCellWidth": 2,
-                "targetCellHeight": 2,
-                "resizeMode": "both"
-              }
-            },
-            {
-              "name": "StreakGoalWidget",
-              "displayName": "Streak Tracker",
-              "description": "Show your daily streak goal and current count.",
-              "android": {
-                "minWidth": 130,
-                "minHeight": 110,
-                "targetCellWidth": 2,
-                "targetCellHeight": 2,
-                "resizeMode": "both"
-              }
-            }
-          ]
-        }
-      ]
-    ]
+      "./plugins/withArm64",
+      "./plugins/withWidgetIcons",
+      "./plugins/withIndividualGoalWidgets"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7c2d6b05-6716-42e7-92b1-8966b03a230e"
+      }
+    }
   }
 }

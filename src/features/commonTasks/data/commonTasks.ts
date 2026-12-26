@@ -62,11 +62,13 @@ export async function listCommonTasks(): Promise<CommonTask[]> {
     .map((task) => ({ ...task }));
 }
 
-export async function createCommonTask(title: string): Promise<void> {
+export async function createCommonTask(title: string): Promise<CommonTask> {
   const now = new Date().toISOString();
   const tasks = readBucket();
   const position = tasks.reduce((max, task) => Math.max(max, task.position), -1) + 1;
-  writeBucket([...tasks, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, title, completed: false, completedAt: null, position, createdAt: now, updatedAt: now }]);
+  const created: CommonTask = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, title, completed: false, completedAt: null, position, createdAt: now, updatedAt: now };
+  writeBucket([...tasks, created]);
+  return { ...created };
 }
 
 export async function updateCommonTask(id: string, title: string): Promise<void> {

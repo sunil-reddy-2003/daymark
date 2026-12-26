@@ -1,6 +1,7 @@
-import { Box, Column, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
+import { Box, Button, Column, Image, LazyColumn, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
 import {
   background,
+  border,
   clip,
   fillMaxSize,
   fillMaxWidth,
@@ -9,6 +10,8 @@ import {
   padding,
   paddingAll,
   Shapes,
+  size,
+  weight,
   width,
 } from "@expo/ui/jetpack-compose/modifiers";
 import { createWidget } from "expo-widgets";
@@ -21,15 +24,15 @@ export interface WidgetNoteItem {
 export interface HomeNotesWidgetProps {
   notes: WidgetNoteItem[];
   totalCount: number;
+  completingIds?: string[];
 }
 
 export const HOME_NOTES_WIDGET_NAME = "HomeNotesWidget";
-export const HOME_NOTES_OPEN_URL = "dailio://home";
-export const HOME_NOTES_COMPOSE_URL = "dailio://home?compose=1";
 
 const DEFAULT_PROPS: HomeNotesWidgetProps = {
   notes: [],
   totalCount: 0,
+  completingIds: [],
 };
 
 function HomeNotesWidgetLayout(props: HomeNotesWidgetProps) {
@@ -37,15 +40,14 @@ function HomeNotesWidgetLayout(props: HomeNotesWidgetProps) {
 
   const notes = props.notes ?? [];
   const totalCount = props.totalCount ?? 0;
-  const visibleNotes = notes.slice(0, 5);
-  const remainingCount = notes.length - visibleNotes.length;
+  const completingIds = props.completingIds ?? [];
 
   return (
     <Column
       modifiers={[
         fillMaxSize(),
         clip(Shapes.RoundedCorner(24)),
-        background("#203D43"),
+        background("#ebf1ed"),
         paddingAll(16),
       ]}
     >
@@ -55,123 +57,141 @@ function HomeNotesWidgetLayout(props: HomeNotesWidgetProps) {
         modifiers={[fillMaxWidth()]}
       >
         <Text
-          color="#F6F8F4"
-          modifiers={[openURL(HOME_NOTES_OPEN_URL)]}
+          color="#121212"
+          modifiers={[openURL("dailio://home")]}
           style={{
             fontSize: 18,
-            fontWeight: "700",
+            fontWeight: "800",
           }}
         >
-          Notes
+          Common Tasks
         </Text>
-        <Box
-          contentAlignment="center"
-          modifiers={[
-            width(48),
-            height(32),
-            clip(Shapes.RoundedCorner(16)),
-            background("#CDFF9B"),
-            openURL(HOME_NOTES_COMPOSE_URL),
-          ]}
-        >
-          <Text
-            color="#203D43"
-            style={{
-              fontSize: 21,
-              fontWeight: "600",
-            }}
+        <Button {...({ target: "common:add" } as Record<string, unknown>)}>
+          <Box
+            contentAlignment="center"
+            modifiers={[
+              width(46),
+              height(30),
+              clip(Shapes.RoundedCorner(15)),
+              background("#2d2e2b"),
+            ]}
           >
-            +
-          </Text>
-        </Box>
+            <Image
+              source={{ uri: "ic_widget_plus" }}
+              contentDescription="Add task"
+              {...({ tint: "#ebf1ed" } as Record<string, unknown>)}
+              modifiers={[size(16, 16)]}
+            />
+          </Box>
+        </Button>
       </Row>
 
-      <Column
-        verticalArrangement={notes.length === 0 ? "center" : "top"}
-        horizontalAlignment={notes.length === 0 ? "center" : "start"}
-        modifiers={[
-          fillMaxSize(),
-          padding(0, 12, 0, 0),
-          openURL(HOME_NOTES_OPEN_URL),
-        ]}
-      >
-        {totalCount === 0 ? (
+      {totalCount === 0 ? (
+        <Column
+          verticalArrangement="center"
+          horizontalAlignment="center"
+          modifiers={[fillMaxSize(), padding(0, 8, 0, 0)]}
+        >
           <Text
-            color="#CBD6D8"
+            color="#50605a"
             style={{
-              fontSize: 15,
-              fontWeight: "500",
-              textAlign: "center",
-            }}
-          >
-            No notes yet
-          </Text>
-        ) : notes.length === 0 ? (
-          <Text
-            color="#CDFF9B"
-            style={{
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: "600",
               textAlign: "center",
             }}
           >
-            All notes done!
+            No tasks yet
           </Text>
-        ) : (
-          <Column
-            verticalArrangement="top"
-            horizontalAlignment="start"
-            modifiers={[fillMaxWidth()]}
+        </Column>
+      ) : notes.length === 0 ? (
+        <Column
+          verticalArrangement="center"
+          horizontalAlignment="center"
+          modifiers={[fillMaxSize(), padding(0, 8, 0, 0)]}
+        >
+          <Text
+            color="#2d2e2b"
+            style={{
+              fontSize: 14,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
           >
-            {visibleNotes.map((note) => (
+            All tasks completed
+          </Text>
+        </Column>
+      ) : (
+        <LazyColumn
+          modifiers={[fillMaxSize(), padding(0, 10, 0, 0)]}
+          horizontalAlignment="start"
+        >
+          {notes.map((note) => {
+            const isCompleting = completingIds.indexOf(note.id) !== -1;
+            return (
               <Row
                 key={note.id}
                 verticalAlignment="center"
-                modifiers={[fillMaxWidth(), padding(0, 3, 0, 3)]}
+                modifiers={[fillMaxWidth(), padding(0, 5, 0, 5)]}
               >
+                <Button {...({ target: `common:complete:${note.id}` } as Record<string, unknown>)}>
+                  <Box
+                    contentAlignment="center"
+                    modifiers={[
+                      width(20),
+                      height(20),
+                      clip(Shapes.RoundedCorner(10)),
+                      background(isCompleting ? "#2d2e2b" : "#ebf1ed"),
+                      border(2, isCompleting ? "#2d2e2b" : "#81938a"),
+                    ]}
+                  >
+                    {isCompleting ? (
+                      <Image
+                        source={{ uri: "ic_widget_check" }}
+                        contentDescription="Completed"
+                        {...({ tint: "#ebf1ed" } as Record<string, unknown>)}
+                        modifiers={[size(12, 12)]}
+                      />
+                    ) : null}
+                  </Box>
+                </Button>
+                <Spacer modifiers={[width(10)]} />
                 <Text
-                  color="#CDFF9B"
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "700",
-                  }}
-                >
-                  ○
-                </Text>
-                <Spacer modifiers={[width(8)]} />
-                <Text
-                  color="#F6F8F4"
+                  color={isCompleting ? "#50605a" : "#121212"}
                   maxLines={1}
                   overflow="ellipsis"
+                  modifiers={[weight(1)]}
                   style={{
                     fontSize: 14,
                     fontWeight: "500",
+                    textDecoration: isCompleting ? "lineThrough" : "none",
                   }}
                 >
                   {note.title}
                 </Text>
+                <Spacer modifiers={[width(6)]} />
+                <Button {...({ target: `common:delete:${note.id}` } as Record<string, unknown>)}>
+                  <Box
+                    contentAlignment="center"
+                    modifiers={[width(28), height(28)]}
+                  >
+                    <Image
+                      source={{ uri: "ic_widget_trash" }}
+                      contentDescription="Delete task"
+                      {...({ tint: "#50605a" } as Record<string, unknown>)}
+                      modifiers={[size(16, 16)]}
+                    />
+                  </Box>
+                </Button>
               </Row>
-            ))}
-            {remainingCount > 0 ? (
-              <Text
-                color="#A8B8BC"
-                modifiers={[padding(0, 4, 0, 0)]}
-                style={{
-                  fontSize: 12,
-                  fontWeight: "500",
-                }}
-              >
-                +{remainingCount} more
-              </Text>
-            ) : null}
-          </Column>
-        )}
-      </Column>
+            );
+          })}
+        </LazyColumn>
+      )}
     </Column>
   );
 }
 
-const HomeNotesWidget = createWidget<HomeNotesWidgetProps>(
+const HomeNotesWidget = createWidget(
   HOME_NOTES_WIDGET_NAME,
   HomeNotesWidgetLayout,
   DEFAULT_PROPS,
