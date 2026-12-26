@@ -35,6 +35,31 @@ const WIDGET_BG_CHARCOAL = `<?xml version="1.0" encoding="utf-8"?>
     <corners android:radius="26dp" />
 </shape>`;
 
+// Square 2x2 Goal & Streak drawables (22dp corners matching Chrome Dino silhouette)
+const WIDGET_BG_SQ_LIGHT = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#ebf1ed" />
+    <corners android:radius="22dp" />
+</shape>`;
+
+const WIDGET_BG_SQ_REDDISH = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F2D7D5" />
+    <corners android:radius="22dp" />
+</shape>`;
+
+const WIDGET_BG_SQ_COMPLETED = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#b9cabe" />
+    <corners android:radius="22dp" />
+</shape>`;
+
+const WIDGET_BG_SQ_CHARCOAL = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#2d2e2b" />
+    <corners android:radius="22dp" />
+</shape>`;
+
 const WIDGET_PLUS_PILL = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#2d2e2b" />
@@ -189,7 +214,7 @@ const TASKS_WIDGET_ROW_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
     </FrameLayout>
 </LinearLayout>`;
 
-// ---------- Fixed rounded-corner SQUARE Goal card (148dp x 148dp centered) ----------
+// ---------- Fixed rounded-corner SQUARE Goal card (133dp x 133dp centered, matching Chrome Dino) ----------
 const GOAL_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -197,93 +222,96 @@ const GOAL_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
 
     <LinearLayout
         android:id="@+id/goal_widget_root"
-        android:layout_width="148dp"
-        android:layout_height="148dp"
+        android:layout_width="133dp"
+        android:layout_height="133dp"
         android:layout_gravity="center"
         android:orientation="vertical"
-        android:padding="16dp"
-        android:background="@drawable/widget_bg_light">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp"
+        android:background="@drawable/widget_bg_sq_light">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="20dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <ImageView
                 android:id="@+id/goal_widget_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:src="@drawable/ic_widget_target"
                 android:contentDescription="Goal" />
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/goal_widget_status"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/goal_widget_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Goal"
-                    android:textSize="14.5sp"
-                    android:textStyle="bold"
-                    android:textColor="#121212"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/goal_widget_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="ACTIVE"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold"
-                    android:textColor="#50605a"
-                    android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                android:layout_marginStart="6dp"
+                android:text="ACTIVE"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:textColor="#50605a"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/goal_widget_name"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:text="Goal"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#121212"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="9.5sp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="0.5sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:gravity="bottom"
+            android:baselineAligned="true"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/goal_widget_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="—"
-                android:textSize="36sp"
+                android:text="--"
+                android:textSize="46sp"
                 android:textStyle="bold"
                 android:textColor="#121212"
-                android:includeFontPadding="false" />
+                android:includeFontPadding="false"
+                android:maxLines="1" />
 
             <TextView
                 android:id="@+id/goal_widget_unit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginBottom="4dp"
+                android:layout_marginStart="5dp"
                 android:text="Days to go"
-                android:textSize="11sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:textColor="#50605a"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>`;
 
-// ---------- Fixed rounded-corner SQUARE Streak card (148dp x 148dp centered + green/red dot + day/days) ----------
+// ---------- Fixed rounded-corner SQUARE Streak card (133dp x 133dp centered, matching Chrome Dino) ----------
 const STREAK_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -291,79 +319,74 @@ const STREAK_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
 
     <LinearLayout
         android:id="@+id/streak_widget_root"
-        android:layout_width="148dp"
-        android:layout_height="148dp"
+        android:layout_width="133dp"
+        android:layout_height="133dp"
         android:layout_gravity="center"
         android:orientation="vertical"
-        android:padding="16dp"
-        android:background="@drawable/widget_bg_reddish">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp"
+        android:background="@drawable/widget_bg_sq_reddish">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="20dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <ImageView
                 android:id="@+id/streak_widget_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:src="@drawable/ic_widget_flame"
                 android:contentDescription="Streak" />
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/streak_widget_status"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:orientation="vertical">
+                android:layout_marginStart="6dp"
+                android:text="CHECK IN"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:textColor="#8F3D34"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
 
-                <TextView
-                    android:id="@+id/streak_widget_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Streak"
-                    android:textSize="14.5sp"
-                    android:textStyle="bold"
-                    android:textColor="#121212"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:id="@+id/streak_widget_status"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="CHECK IN"
-                        android:textSize="9.5sp"
-                        android:textStyle="bold"
-                        android:textColor="#8F3D34"
-                        android:includeFontPadding="false"
-                        android:maxLines="1" />
-
-                    <ImageView
-                        android:id="@+id/streak_widget_dot"
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:layout_marginStart="4dp"
-                        android:src="@drawable/ic_widget_dot_red"
-                        android:contentDescription="Status dot" />
-                </LinearLayout>
-            </LinearLayout>
+            <ImageView
+                android:id="@+id/streak_widget_dot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginStart="4.5dp"
+                android:src="@drawable/ic_widget_dot_red"
+                android:contentDescription="Status dot" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/streak_widget_name"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:text="Streak"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#121212"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="9.5sp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="0.5sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:gravity="bottom"
+            android:baselineAligned="true"
             android:orientation="horizontal">
 
             <TextView
@@ -371,27 +394,322 @@ const STREAK_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0"
-                android:textSize="38sp"
+                android:textSize="48sp"
                 android:textStyle="bold"
                 android:textColor="#121212"
-                android:includeFontPadding="false" />
+                android:includeFontPadding="false"
+                android:maxLines="1" />
 
             <TextView
                 android:id="@+id/streak_widget_unit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginBottom="4dp"
+                android:layout_marginStart="5dp"
                 android:text="days"
-                android:textSize="13sp"
+                android:textSize="18sp"
                 android:textStyle="bold"
-                android:textColor="#50605a"
+                android:textColor="#8F3D34"
+                android:includeFontPadding="false"
                 android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>`;
 
-// ---------- Provider metadata XMLs (ONLY 4 widgets!) ----------
+// ---------- Static preview layouts (Android 12+ previewLayout; no ListView allowed) ----------
+function buildTasksPreviewLayout(title, row1, row2, row3) {
+  const rowXml = (text) => `
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_widget_circle"
+                android:contentDescription="Checkbox" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingStart="9dp"
+                android:paddingEnd="8dp"
+                android:text="${text}"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#121212"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_widget_trash"
+                android:contentDescription="Delete" />
+        </LinearLayout>`;
+
+  return `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="18dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="15dp"
+    android:paddingBottom="12dp"
+    android:background="@drawable/widget_bg_light">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="${title}"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="#121212"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="3 pending"
+                android:textSize="11sp"
+                android:textColor="#50605a"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_plus_pill">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_widget_plus"
+                android:contentDescription="Add" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">${rowXml(row1)}${rowXml(row2)}${rowXml(row3)}
+    </LinearLayout>
+</LinearLayout>`;
+}
+
+const COMMON_TASKS_PREVIEW_LAYOUT = buildTasksPreviewLayout(
+  "Common tasks",
+  "Buy groceries",
+  "Reply to Alex",
+  "Review notes",
+);
+
+const DAILY_TASKS_PREVIEW_LAYOUT = buildTasksPreviewLayout(
+  "Daily tasks",
+  "Morning workout",
+  "Read 20 pages",
+  "Plan tomorrow",
+);
+
+const GOAL_PREVIEW_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="133dp"
+        android:layout_height="133dp"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp"
+        android:background="@drawable/widget_bg_sq_light">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_widget_target"
+                android:tint="#121212"
+                android:contentDescription="Goal" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="ACTIVE"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:textColor="#50605a"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:text="Read 12 books"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#121212"
+            android:includeFontPadding="false"
+            android:maxLines="1" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="bottom"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="14"
+                android:textSize="40sp"
+                android:textStyle="bold"
+                android:textColor="#121212"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="Days to go"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="#50605a"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>`;
+
+const STREAK_PREVIEW_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="133dp"
+        android:layout_height="133dp"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp"
+        android:background="@drawable/widget_bg_sq_charcoal">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_widget_flame"
+                android:tint="#ebf1ed"
+                android:contentDescription="Streak" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="CHECKED IN"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:textColor="#b9cabe"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+
+            <ImageView
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginStart="4.5dp"
+                android:src="@drawable/ic_widget_dot_green"
+                android:contentDescription="Status dot" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:text="Daily walk"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#ebf1ed"
+            android:includeFontPadding="false"
+            android:maxLines="1" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="bottom"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="7"
+                android:textSize="48sp"
+                android:textStyle="bold"
+                android:textColor="#ebf1ed"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="days"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#b9cabe"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>`;
+
+// ---------- Provider metadata XMLs (ONLY 4 widgets! Both previewLayout + previewImage) ----------
 const COMMON_TASKS_INFO = `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
@@ -401,6 +719,8 @@ const COMMON_TASKS_INFO = `<?xml version="1.0" encoding="utf-8"?>
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_tasks_card"
+    android:previewLayout="@layout/widget_preview_common_tasks"
+    android:previewImage="@drawable/preview_common_tasks"
     android:widgetCategory="home_screen" />`;
 
 const DAILY_TASKS_INFO = `<?xml version="1.0" encoding="utf-8"?>
@@ -412,30 +732,36 @@ const DAILY_TASKS_INFO = `<?xml version="1.0" encoding="utf-8"?>
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_tasks_card"
+    android:previewLayout="@layout/widget_preview_daily_tasks"
+    android:previewImage="@drawable/preview_daily_tasks"
     android:widgetCategory="home_screen" />`;
 
 const GOAL_WIDGET_INFO = `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="120dp"
-    android:minHeight="120dp"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="none"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_individual_goal"
+    android:previewLayout="@layout/widget_preview_goal"
+    android:previewImage="@drawable/preview_goal"
     android:configure="${PKG}.GoalWidgetConfigActivity"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable" />`;
 
 const STREAK_WIDGET_INFO = `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="120dp"
-    android:minHeight="120dp"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="none"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_individual_streak"
+    android:previewLayout="@layout/widget_preview_streak"
+    android:previewImage="@drawable/preview_streak"
     android:configure="${PKG}.StreakWidgetConfigActivity"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable" />`;
@@ -1166,6 +1492,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Color
+import android.util.TypedValue
 import android.widget.RemoteViews
 
 class IndividualGoalWidgetProvider : AppWidgetProvider() {
@@ -1190,10 +1517,11 @@ class IndividualGoalWidgetProvider : AppWidgetProvider() {
       val goal = if (boundId != null) DailioWidgetPrefs.findGoal(context, boundId) else null
 
       if (goal == null) {
-        views.setInt(R.id.goal_widget_root, "setBackgroundResource", R.drawable.widget_bg_light)
+        views.setInt(R.id.goal_widget_root, "setBackgroundResource", R.drawable.widget_bg_sq_light)
         views.setTextViewText(R.id.goal_widget_name, "No goal")
         views.setTextViewText(R.id.goal_widget_status, "HOLD TO PICK")
-        views.setTextViewText(R.id.goal_widget_value, "—")
+        views.setTextViewText(R.id.goal_widget_value, "--")
+        views.setTextViewTextSize(R.id.goal_widget_value, TypedValue.COMPLEX_UNIT_SP, 40f)
         views.setTextViewText(R.id.goal_widget_unit, "")
         views.setTextColor(R.id.goal_widget_name, Color.parseColor("#121212"))
         views.setTextColor(R.id.goal_widget_status, Color.parseColor("#50605a"))
@@ -1205,9 +1533,15 @@ class IndividualGoalWidgetProvider : AppWidgetProvider() {
         val isPaused = status == "paused"
         val isCompleted = status == "completed"
         val bgRes = when {
-          isPaused -> R.drawable.widget_bg_reddish
-          isCompleted -> R.drawable.widget_bg_completed
-          else -> R.drawable.widget_bg_light
+          isPaused -> R.drawable.widget_bg_sq_reddish
+          isCompleted -> R.drawable.widget_bg_sq_completed
+          else -> R.drawable.widget_bg_sq_light
+        }
+        val valueText = goal.optString("valueLabel", "0")
+        val valueSp = when {
+          valueText.length >= 3 -> 32f
+          valueText.length == 2 -> 40f
+          else -> 48f
         }
         val primary = Color.parseColor("#121212")
         val statusColor = Color.parseColor(if (isPaused) "#8F3D34" else "#50605a")
@@ -1216,7 +1550,8 @@ class IndividualGoalWidgetProvider : AppWidgetProvider() {
         views.setInt(R.id.goal_widget_root, "setBackgroundResource", bgRes)
         views.setTextViewText(R.id.goal_widget_name, goal.optString("name", "Goal"))
         views.setTextViewText(R.id.goal_widget_status, goal.optString("statusLabel", "ACTIVE"))
-        views.setTextViewText(R.id.goal_widget_value, goal.optString("valueLabel", "0"))
+        views.setTextViewText(R.id.goal_widget_value, valueText)
+        views.setTextViewTextSize(R.id.goal_widget_value, TypedValue.COMPLEX_UNIT_SP, valueSp)
         views.setTextViewText(R.id.goal_widget_unit, goal.optString("unitLabel", "Days to go"))
         views.setTextColor(R.id.goal_widget_name, primary)
         views.setTextColor(R.id.goal_widget_status, statusColor)
@@ -1240,6 +1575,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.util.TypedValue
 import android.widget.RemoteViews
 
 class IndividualStreakWidgetProvider : AppWidgetProvider() {
@@ -1276,12 +1612,14 @@ class IndividualStreakWidgetProvider : AppWidgetProvider() {
       val streak = if (boundId != null) DailioWidgetPrefs.findStreak(context, boundId) else null
 
       if (streak == null) {
-        views.setInt(R.id.streak_widget_root, "setBackgroundResource", R.drawable.widget_bg_light)
+        views.setInt(R.id.streak_widget_root, "setBackgroundResource", R.drawable.widget_bg_sq_light)
         views.setTextViewText(R.id.streak_widget_name, "No streak")
         views.setTextViewText(R.id.streak_widget_status, "HOLD TO PICK")
         views.setImageViewResource(R.id.streak_widget_dot, R.drawable.ic_widget_dot_red)
         views.setTextViewText(R.id.streak_widget_value, "0")
+        views.setTextViewTextSize(R.id.streak_widget_value, TypedValue.COMPLEX_UNIT_SP, 48f)
         views.setTextViewText(R.id.streak_widget_unit, "days")
+        views.setTextViewTextSize(R.id.streak_widget_unit, TypedValue.COMPLEX_UNIT_SP, 18f)
         views.setTextColor(R.id.streak_widget_name, Color.parseColor("#121212"))
         views.setTextColor(R.id.streak_widget_status, Color.parseColor("#50605a"))
         views.setTextColor(R.id.streak_widget_value, Color.parseColor("#121212"))
@@ -1292,8 +1630,10 @@ class IndividualStreakWidgetProvider : AppWidgetProvider() {
           streak.optString("lastCheckInDate", "") == DailioWidgetPrefs.todayKey()
         val count = streak.optInt("streak", 0)
         val unitText = if (count == 1) "day" else "days"
+        val valueSp = if (count >= 100) 36f else 48f
+        val unitSp = if (count >= 100) 15.5f else 18f
 
-        val bgRes = if (checked) R.drawable.widget_bg_charcoal else R.drawable.widget_bg_reddish
+        val bgRes = if (checked) R.drawable.widget_bg_sq_charcoal else R.drawable.widget_bg_sq_reddish
         val primary = Color.parseColor(if (checked) "#ebf1ed" else "#121212")
         val statusColor = Color.parseColor(if (checked) "#b9cabe" else "#8F3D34")
         val iconColor = Color.parseColor(if (checked) "#ebf1ed" else "#8F3D34")
@@ -1304,7 +1644,9 @@ class IndividualStreakWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.streak_widget_status, if (checked) "CHECKED IN" else "CHECK IN")
         views.setImageViewResource(R.id.streak_widget_dot, dotRes)
         views.setTextViewText(R.id.streak_widget_value, count.toString())
+        views.setTextViewTextSize(R.id.streak_widget_value, TypedValue.COMPLEX_UNIT_SP, valueSp)
         views.setTextViewText(R.id.streak_widget_unit, unitText)
+        views.setTextViewTextSize(R.id.streak_widget_unit, TypedValue.COMPLEX_UNIT_SP, unitSp)
         views.setTextColor(R.id.streak_widget_name, primary)
         views.setTextColor(R.id.streak_widget_status, statusColor)
         views.setTextColor(R.id.streak_widget_value, primary)
@@ -1701,12 +2043,42 @@ module.exports = function withIndividualGoalWidgets(config) {
       writeFileSafe(path.join(resDir, "drawable", "widget_bg_reddish.xml"), WIDGET_BG_REDDISH);
       writeFileSafe(path.join(resDir, "drawable", "widget_bg_completed.xml"), WIDGET_BG_COMPLETED);
       writeFileSafe(path.join(resDir, "drawable", "widget_bg_charcoal.xml"), WIDGET_BG_CHARCOAL);
+      writeFileSafe(path.join(resDir, "drawable", "widget_bg_sq_light.xml"), WIDGET_BG_SQ_LIGHT);
+      writeFileSafe(path.join(resDir, "drawable", "widget_bg_sq_reddish.xml"), WIDGET_BG_SQ_REDDISH);
+      writeFileSafe(path.join(resDir, "drawable", "widget_bg_sq_completed.xml"), WIDGET_BG_SQ_COMPLETED);
+      writeFileSafe(path.join(resDir, "drawable", "widget_bg_sq_charcoal.xml"), WIDGET_BG_SQ_CHARCOAL);
       writeFileSafe(path.join(resDir, "drawable", "widget_plus_pill.xml"), WIDGET_PLUS_PILL);
+
+      // Copy crisp nodpi PNG widget previews for HyperOS and legacy Android widget pickers.
+      const previewsSrcDir = path.join(modConfig.modRequest.projectRoot, "assets", "widget-previews");
+      const nodpiDir = path.join(resDir, "drawable-nodpi");
+      fs.mkdirSync(nodpiDir, { recursive: true });
+      for (const file of [
+        "preview_common_tasks.png",
+        "preview_daily_tasks.png",
+        "preview_goal.png",
+        "preview_streak.png",
+      ]) {
+        const src = path.join(previewsSrcDir, file);
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, path.join(nodpiDir, file));
+        }
+      }
 
       writeFileSafe(path.join(resDir, "layout", "widget_tasks_card.xml"), TASKS_WIDGET_LAYOUT);
       writeFileSafe(path.join(resDir, "layout", "widget_task_row.xml"), TASKS_WIDGET_ROW_LAYOUT);
       writeFileSafe(path.join(resDir, "layout", "widget_individual_goal.xml"), GOAL_WIDGET_LAYOUT);
       writeFileSafe(path.join(resDir, "layout", "widget_individual_streak.xml"), STREAK_WIDGET_LAYOUT);
+      writeFileSafe(
+        path.join(resDir, "layout", "widget_preview_common_tasks.xml"),
+        COMMON_TASKS_PREVIEW_LAYOUT,
+      );
+      writeFileSafe(
+        path.join(resDir, "layout", "widget_preview_daily_tasks.xml"),
+        DAILY_TASKS_PREVIEW_LAYOUT,
+      );
+      writeFileSafe(path.join(resDir, "layout", "widget_preview_goal.xml"), GOAL_PREVIEW_LAYOUT);
+      writeFileSafe(path.join(resDir, "layout", "widget_preview_streak.xml"), STREAK_PREVIEW_LAYOUT);
 
       writeFileSafe(path.join(resDir, "xml", "common_tasks_widget_info.xml"), COMMON_TASKS_INFO);
       writeFileSafe(path.join(resDir, "xml", "daily_tasks_widget_info.xml"), DAILY_TASKS_INFO);
