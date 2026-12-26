@@ -17,6 +17,7 @@ interface StrikeLine {
 interface TaskItemProps {
   task: Task;
   onToggle: (id: string) => void;
+  onPendingCompleteChange?: (id: string, pending: boolean) => void;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   drag: () => void;
@@ -53,12 +54,14 @@ function AnimatedStrikeBar({ line, progress, color }: { line: StrikeLine; progre
   );
 }
 
-function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false, readOnly = false }: TaskItemProps) {
+function TaskItem({ task, onToggle, onPendingCompleteChange, onEdit, onDelete, drag, isActive, showDivider = true, largeText = false, showCompletedDate = false, readOnly = false }: TaskItemProps) {
   const theme = useTheme();
   const [titleLines, setTitleLines] = useState<StrikeLine[]>([]);
   const [pendingComplete, setPendingComplete] = useState(false);
   const strikeProgress = useSharedValue(task.completed ? 1 : 0);
   const completeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onPendingRef = useRef(onPendingCompleteChange);
+  onPendingRef.current = onPendingCompleteChange;
 
   useEffect(() => {
     if (task.completed) {
@@ -70,9 +73,12 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
 
   useEffect(() => {
     return () => {
-      if (completeTimer.current) clearTimeout(completeTimer.current);
+      if (completeTimer.current) {
+        clearTimeout(completeTimer.current);
+        onPendingRef.current?.(task.id, false);
+      }
     };
-  }, []);
+  }, [task.id]);
 
   const handleTogglePress = useCallback(() => {
     if (task.completed) {
@@ -85,10 +91,12 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
         completeTimer.current = null;
       }
       setPendingComplete(false);
+      onPendingCompleteChange?.(task.id, false);
       strikeProgress.value = 0;
       return;
     }
     setPendingComplete(true);
+    onPendingCompleteChange?.(task.id, true);
     strikeProgress.value = 0;
     strikeProgress.value = withTiming(1, {
       duration: STRIKE_DRAW_DURATION_MS,
@@ -97,9 +105,10 @@ function TaskItem({ task, onToggle, onEdit, onDelete, drag, isActive, showDivide
     completeTimer.current = setTimeout(() => {
       completeTimer.current = null;
       setPendingComplete(false);
+      onPendingCompleteChange?.(task.id, false);
       onToggle(task.id);
     }, COMPLETE_STRIKE_DELAY_MS);
-  }, [onToggle, pendingComplete, strikeProgress, task.completed, task.id]);
+  }, [onPendingCompleteChange, onToggle, pendingComplete, strikeProgress, task.completed, task.id]);
 
   const completedAtDate = task.completedAt ? new Date(task.completedAt) : null;
   const completedTimestamp = completedAtDate

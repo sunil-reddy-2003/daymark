@@ -239,31 +239,20 @@ export default function GoalsScreen({
   const streaksLeftCount = Math.max(0, streaks.length - checkedInCount);
   const activeGoalsCount = goals.filter((goal) => goal.status === "active").length;
   const pausedGoalsCount = goals.filter((goal) => goal.status === "paused").length;
-
-  const goalStatus = useMemo(() => {
-    if (goals.length === 0) return null;
-    if (pausedGoalsCount > 0 && activeGoalsCount === 0) {
-      return { label: "All goals inactive", tone: "warn" as const, showCheck: false };
-    }
-    if (pausedGoalsCount === 1) {
-      return { label: "1 goal inactive", tone: "warn" as const, showCheck: false };
-    }
-    if (pausedGoalsCount > 1) {
-      return { label: `${pausedGoalsCount} goals inactive`, tone: "warn" as const, showCheck: false };
-    }
-    if (activeGoalsCount > 0) {
-      return { label: "All goals active", tone: "good" as const, showCheck: false };
-    }
-    return { label: "All goals achieved", tone: "good" as const, showCheck: true };
-  }, [activeGoalsCount, goals.length, pausedGoalsCount]);
-
-  const streaksStatus = useMemo(() => {
-    if (streaks.length === 0) return null;
-    if (streaksLeftCount > 0) {
-      return { label: `${streaksLeftCount} left today`, tone: "warn" as const, showCheck: false };
-    }
-    return { label: "All done", tone: "good" as const, showCheck: true };
-  }, [streaks.length, streaksLeftCount]);
+  const goalSegmentLabel =
+    goals.length === 0
+      ? "Goal"
+      : pausedGoalsCount > 0
+        ? `Goal, ${pausedGoalsCount} paused`
+        : activeGoalsCount > 0
+          ? "Goal, all active"
+          : "Goal, all achieved";
+  const streaksSegmentLabel =
+    streaks.length === 0
+      ? "Streaks"
+      : streaksLeftCount > 0
+        ? `Streaks, ${streaksLeftCount} left today`
+        : "Streaks, all done";
 
   const canConfirmDelete = Boolean(deleteTarget && deleteConfirmText === deleteTarget.name);
 
@@ -300,23 +289,80 @@ export default function GoalsScreen({
             onPress={() => selectMode("goal")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "goal" }}
+            accessibilityLabel={goalSegmentLabel}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
           >
-            <Target size={15} color={mode === "goal" ? theme.surface : theme.muted} />
-            <Text className="text-[12px] font-bold" style={{ color: mode === "goal" ? theme.surface : theme.muted }}>
+            <Target size={16} color={mode === "goal" ? theme.surface : theme.muted} />
+            <Text className="text-[14px] font-bold" style={{ color: mode === "goal" ? theme.surface : theme.muted }}>
               Goal
             </Text>
+            {goals.length > 0 ? (
+              pausedGoalsCount > 0 ? (
+                <View className="flex-row items-center gap-1">
+                  <View
+                    className="h-[7px] w-[7px] rounded-full"
+                    style={{ backgroundColor: mode === "goal" ? "#E05A52" : "#D94B43" }}
+                  />
+                  <Text
+                    className="text-[12.5px] font-extrabold"
+                    style={{
+                      color: mode === "goal" ? hexToRgba(theme.surface, 0.9) : "#8F3D34",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {pausedGoalsCount}
+                  </Text>
+                </View>
+              ) : activeGoalsCount > 0 ? (
+                <View
+                  className="h-[7px] w-[7px] rounded-full"
+                  style={{ backgroundColor: mode === "goal" ? "#43C275" : "#2E9E5B" }}
+                />
+              ) : (
+                <Check
+                  size={14}
+                  color={mode === "goal" ? "#43C275" : "#2E9E5B"}
+                  strokeWidth={2.8}
+                />
+              )
+            ) : null}
           </Pressable>
           <Pressable
             onPress={() => selectMode("streaks")}
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === "streaks" }}
+            accessibilityLabel={streaksSegmentLabel}
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
           >
-            <Flame size={15} color={mode === "streaks" ? theme.surface : theme.muted} />
-            <Text className="text-[12px] font-bold" style={{ color: mode === "streaks" ? theme.surface : theme.muted }}>
+            <Flame size={16} color={mode === "streaks" ? theme.surface : theme.muted} />
+            <Text className="text-[14px] font-bold" style={{ color: mode === "streaks" ? theme.surface : theme.muted }}>
               Streaks
             </Text>
+            {streaks.length > 0 ? (
+              streaksLeftCount > 0 ? (
+                <View className="flex-row items-center gap-1">
+                  <View
+                    className="h-[7px] w-[7px] rounded-full"
+                    style={{ backgroundColor: mode === "streaks" ? "#E05A52" : "#D94B43" }}
+                  />
+                  <Text
+                    className="text-[12.5px] font-extrabold"
+                    style={{
+                      color: mode === "streaks" ? hexToRgba(theme.surface, 0.9) : "#8F3D34",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {streaksLeftCount}
+                  </Text>
+                </View>
+              ) : (
+                <Check
+                  size={14}
+                  color={mode === "streaks" ? "#43C275" : "#2E9E5B"}
+                  strokeWidth={2.8}
+                />
+              )
+            ) : null}
           </Pressable>
         </View>
       </View>
@@ -331,17 +377,6 @@ export default function GoalsScreen({
           >
             {/* Goal page */}
             <View style={{ width: pagerWidth, flex: 1 }}>
-              {goalStatus ? (
-                <View className="px-5 pb-3">
-                  <StatusPillBar
-                    icon={Target}
-                    label={goalStatus.label}
-                    tone={goalStatus.tone}
-                    showCheck={goalStatus.showCheck}
-                  />
-                </View>
-              ) : null}
-
               {goalsLoading ? (
                 <View className="flex-1 items-center justify-center">
                   <ActivityIndicator color="#203D43" size="large" />
@@ -380,17 +415,6 @@ export default function GoalsScreen({
 
             {/* Streaks page */}
             <View style={{ width: pagerWidth, flex: 1 }}>
-              {streaksStatus ? (
-                <View className="px-5 pb-3">
-                  <StatusPillBar
-                    icon={Flame}
-                    label={streaksStatus.label}
-                    tone={streaksStatus.tone}
-                    showCheck={streaksStatus.showCheck}
-                  />
-                </View>
-              ) : null}
-
               {streaksLoading ? (
                 <View className="flex-1 items-center justify-center">
                   <ActivityIndicator color="#203D43" size="large" />
@@ -542,42 +566,6 @@ export default function GoalsScreen({
   );
 }
 
-function StatusPillBar({
-  icon: Icon,
-  label,
-  tone,
-  showCheck = false,
-}: {
-  icon: typeof Target;
-  label: string;
-  tone: "good" | "warn";
-  showCheck?: boolean;
-}) {
-  const theme = useTheme();
-  const isGood = tone === "good";
-  const bg = isGood ? hexToRgba(theme.surface, 0.48) : hexToRgba(theme.charcoal, 0.88);
-  const ink = isGood ? "#121212" : theme.surface;
-  const divider = theme.slate;
-
-  return (
-    <View
-      className="w-full flex-row items-center rounded-full px-4 py-3"
-      style={{
-        backgroundColor: bg,
-      }}
-    >
-      <Icon size={17} color={ink} strokeWidth={2.2} />
-      <View className="mx-3 h-[18px] w-[1px]" style={{ backgroundColor: divider }} />
-      <View className="flex-1 flex-row items-center justify-center gap-1.5 pr-5">
-        <Text className="text-center text-[13.5px] font-extrabold tracking-tight" style={{ color: ink }}>
-          {label}
-        </Text>
-        {showCheck ? <Check size={15} color={ink} strokeWidth={2.8} /> : null}
-      </View>
-    </View>
-  );
-}
-
 function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoal; index: number; onTogglePause: () => void; onDelete: () => void }) {
   const theme = useTheme();
   const ordinal = (key: string) => {
@@ -618,9 +606,19 @@ function GoalCard({ goal, index, onTogglePause, onDelete }: { goal: CountdownGoa
               <Text numberOfLines={1} className="text-[19px] font-extrabold tracking-tight" style={{ color: primaryInk }}>
                 {goal.name}
               </Text>
-              <Text className="text-[11px] font-bold uppercase tracking-wider" style={{ color: statusColor }}>
-                {goal.status}
-              </Text>
+              <View className="mt-0.5 flex-row items-center gap-1.5">
+                <Text
+                  numberOfLines={1}
+                  className="text-[11px] font-bold uppercase tracking-wider"
+                  style={{ color: statusColor, paddingRight: 2 }}
+                >
+                  {goal.status.toUpperCase()}
+                </Text>
+                <View
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: isPaused ? "#D94B43" : "#2E9E5B" }}
+                />
+              </View>
             </View>
           </View>
 

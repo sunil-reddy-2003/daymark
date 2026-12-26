@@ -24,6 +24,7 @@ import {
   consumePendingWidgetTaskActions,
   syncIndividualGoalsNative,
   syncIndividualStreaksNative,
+  syncWidgetThemeNative,
 } from "./src/widgets/individualGoalWidgetsBridge";
 import {
   createCommonTask,
@@ -268,6 +269,10 @@ function AppShell() {
   }, [accountVersion, refresh, refreshGoals, refreshStreaks]);
 
   const [widgetReconciled, setWidgetReconciled] = useState(false);
+
+  useEffect(() => {
+    syncWidgetThemeNative(theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!loading && widgetReconciled) {
@@ -738,6 +743,10 @@ function ComposerOverlay({
   const progress = useSharedValue(0);
   const keyboardOffset = useSharedValue(0);
   const overlayRef = useRef<ComponentRef<typeof View> | null>(null);
+  const keyboardTopYRef = useRef<number | null>(null);
+  const keyboardDurationRef = useRef<number>(140);
+  const rafRef = useRef<number | null>(null);
+  const recomputeRef = useRef<((fallbackHeight?: number) => void) | null>(null);
 
   useEffect(() => {
     progress.value = withTiming(1, {
@@ -750,34 +759,64 @@ function ComposerOverlay({
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      const keyboardTopY = event.endCoordinates.screenY;
-      const keyboardHeight = event.endCoordinates.height;
-      const duration = Platform.OS === "ios" && event.duration ? event.duration : 160;
+    const recomputeKeyboardOffset = (fallbackHeight = 0) => {
+      const keyboardTopY = keyboardTopYRef.current;
+      const duration = keyboardDurationRef.current;
       const applyOffset = (offset: number) => {
-        keyboardOffset.value = withTiming(Math.max(0, offset), {
-          duration,
+        const clamped = Math.max(0, offset);
+        keyboardOffset.value = withTiming(clamped, {
+          duration: clamped === 0 ? 80 : duration,
           easing: Easing.out(Easing.cubic),
         });
       };
 
+      if (keyboardTopY === null) {
+        applyOffset(0);
+        return;
+      }
+
       if (overlayRef.current) {
         overlayRef.current.measureInWindow((_x, y, _width, height) => {
+          if (keyboardTopYRef.current === null) {
+            applyOffset(0);
+            return;
+          }
           const overlayBottomY = y + height;
-          // If Android resized the window (e.g. Expo Go), overlap is 0 so there is no double gap.
-          // If edge-to-edge kept the full window height (standalone APK), overlap equals the keyboard height above SafeAreaView.
+          // Re-measuring both after keyboardDidShow and on every overlay layout change
+          // ensures adjustResize (Expo Go) settles at 0 with no upward gap, while
+          // unresized edge-to-edge windows (standalone APK) lift exactly above the keyboard.
           if (keyboardTopY > 0 && overlayBottomY > 0) {
-            applyOffset(Math.round(overlayBottomY - keyboardTopY));
+            const overlap = Math.round(overlayBottomY - keyboardTopY);
+            applyOffset(overlap > 2 ? overlap : 0);
           } else {
-            applyOffset(keyboardHeight);
+            applyOffset(fallbackHeight);
           }
         });
       } else {
-        applyOffset(keyboardHeight);
+        applyOffset(fallbackHeight);
       }
+    };
+
+    recomputeRef.current = recomputeKeyboardOffset;
+
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      keyboardTopYRef.current = event.endCoordinates.screenY;
+      keyboardDurationRef.current = Platform.OS === "ios" && event.duration ? event.duration : 140;
+      const keyboardHeight = event.endCoordinates.height;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      // Wait one frame so adjustResize can update SafeAreaView height before measuring.
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        recomputeKeyboardOffset(keyboardHeight);
+      });
     });
 
     const hideSub = Keyboard.addListener(hideEvent, (event) => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      keyboardTopYRef.current = null;
       const duration = Platform.OS === "ios" && event?.duration ? event.duration : 140;
       keyboardOffset.value = withTiming(0, {
         duration,
@@ -786,6 +825,8 @@ function ComposerOverlay({
     });
 
     return () => {
+      recomputeRef.current = null;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       showSub.remove();
       hideSub.remove();
     };
@@ -804,6 +845,11 @@ function ComposerOverlay({
     <View
       ref={overlayRef}
       collapsable={false}
+      onLayout={() => {
+        if (keyboardTopYRef.current !== null) {
+          recomputeRef.current?.();
+        }
+      }}
       className="absolute inset-0 z-50"
       style={{ elevation: 50 }}
       pointerEvents="box-none"

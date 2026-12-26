@@ -266,7 +266,7 @@ const GOAL_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
             android:gravity="center_vertical"
             android:text="Goal"
             android:textSize="13sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-black"
             android:textColor="#121212"
             android:includeFontPadding="false"
             android:maxLines="1"
@@ -371,7 +371,7 @@ const STREAK_WIDGET_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
             android:gravity="center_vertical"
             android:text="Streak"
             android:textSize="13sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-black"
             android:textColor="#121212"
             android:includeFontPadding="false"
             android:maxLines="1"
@@ -582,7 +582,7 @@ const GOAL_PREVIEW_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
             android:gravity="center_vertical"
             android:text="Read 12 books"
             android:textSize="13sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-black"
             android:textColor="#121212"
             android:includeFontPadding="false"
             android:maxLines="1" />
@@ -673,7 +673,7 @@ const STREAK_PREVIEW_LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
             android:gravity="center_vertical"
             android:text="Daily walk"
             android:textSize="13sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-black"
             android:textColor="#ebf1ed"
             android:includeFontPadding="false"
             android:maxLines="1" />
@@ -788,6 +788,34 @@ object DailioWidgetPrefs {
   const val KEY_COMPLETING_DAILY = "completing_daily_ids"
   const val KEY_PENDING_CHECKINS = "pending_streak_checkins"
   const val KEY_PENDING_TASK_ACTIONS = "pending_task_actions"
+  const val KEY_THEME_JSON = "theme_json"
+
+  data class ThemeColors(
+    val gradientTop: String,
+    val gradientMid: String,
+    val gradientBottom: String,
+    val muted: String,
+    val charcoal: String,
+    val ink: String,
+  )
+
+  fun setThemeJson(context: Context, json: String) {
+    prefs(context).edit().putString(KEY_THEME_JSON, json).commit()
+  }
+
+  fun getThemeColors(context: Context): ThemeColors {
+    val obj = runCatching {
+      JSONObject(prefs(context).getString(KEY_THEME_JSON, "{}") ?: "{}")
+    }.getOrDefault(JSONObject())
+    return ThemeColors(
+      gradientTop = obj.optString("gradientTop").ifBlank { "#ebf1ed" },
+      gradientMid = obj.optString("gradientMid").ifBlank { "#b9cabe" },
+      gradientBottom = obj.optString("gradientBottom").ifBlank { "#81938a" },
+      muted = obj.optString("muted").ifBlank { "#50605a" },
+      charcoal = obj.optString("charcoal").ifBlank { "#2d2e2b" },
+      ink = obj.optString("ink").ifBlank { "#121212" },
+    )
+  }
 
   fun prefs(context: Context): SharedPreferences =
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -1730,17 +1758,26 @@ class ${className} : Activity() {
     }
 
     val items = DailioWidgetPrefs.${getArrFn}(this)
+    val theme = DailioWidgetPrefs.getThemeColors(this)
+    val parseColor: (String, String) -> Int = { raw, fallback ->
+      runCatching { Color.parseColor(raw) }.getOrElse { Color.parseColor(fallback) }
+    }
+    val withAlpha: (Int, Int) -> Int = { color, alpha ->
+      Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+    val topColor = parseColor(theme.gradientTop, "#ebf1ed")
+    val midColor = parseColor(theme.gradientMid, "#b9cabe")
+    val bottomColor = parseColor(theme.gradientBottom, "#81938a")
+    val mutedColor = parseColor(theme.muted, "#50605a")
+    val charcoalColor = parseColor(theme.charcoal, "#2d2e2b")
+    val inkColor = parseColor(theme.ink, "#121212")
 
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       fitsSystemWindows = true
       background = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(
-          Color.parseColor("#ebf1ed"),
-          Color.parseColor("#b9cabe"),
-          Color.parseColor("#81938a"),
-        ),
+        intArrayOf(topColor, midColor, bottomColor),
       )
       setPadding(dp(20), dp(24), dp(20), dp(20))
     }
@@ -1755,14 +1792,14 @@ class ${className} : Activity() {
       text = "${titleText}"
       textSize = 26f
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(Color.parseColor("#121212"))
+      setTextColor(inkColor)
       letterSpacing = -0.02f
     })
 
     header.addView(TextView(this).apply {
       text = "${subtitleText}"
       textSize = 13.5f
-      setTextColor(Color.parseColor("#50605a"))
+      setTextColor(mutedColor)
       setPadding(0, dp(6), 0, 0)
     })
 
@@ -1776,19 +1813,19 @@ class ${className} : Activity() {
         gravity = Gravity.CENTER
         setPadding(dp(24), dp(40), dp(24), dp(40))
         background = GradientDrawable().apply {
-          setColor(Color.parseColor("#B8EBF1ED"))
+          setColor(withAlpha(topColor, 0xB8))
           cornerRadius = dp(24).toFloat()
         }
       }
       emptyCard.addView(ImageView(this).apply {
         setImageResource(R.drawable.${iconRes})
-        setColorFilter(Color.parseColor("#50605a"))
+        setColorFilter(mutedColor)
         layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { bottomMargin = dp(12) }
       })
       emptyCard.addView(TextView(this).apply {
         text = "${emptyText}"
         textSize = 14f
-        setTextColor(Color.parseColor("#50605a"))
+        setTextColor(mutedColor)
         gravity = Gravity.CENTER
       })
       list.addView(emptyCard)
@@ -1804,19 +1841,19 @@ class ${className} : Activity() {
         val isDone = status == "completed"
         val badgeText = "\${item.optString("valueLabel")} \${item.optString("unitLabel")}".trim()
         val statusText = item.optString("statusLabel", "ACTIVE")
-        val iconTint = if (isWarn) Color.parseColor("#8F3D34") else Color.parseColor("#121212")
-        val iconBgColor = if (isWarn) Color.parseColor("#F2D7D5") else if (isDone) Color.parseColor("#b9cabe") else Color.parseColor("#DCE6DF")
-        val pillBgColor = if (isWarn) Color.parseColor("#F2D7D5") else if (isDone) Color.parseColor("#2d2e2b") else Color.parseColor("#2d2e2b")
-        val pillTextColor = if (isWarn) Color.parseColor("#8F3D34") else Color.parseColor("#ebf1ed")`
+        val iconTint = if (isWarn) Color.parseColor("#8F3D34") else inkColor
+        val iconBgColor = if (isWarn) Color.parseColor("#F2D7D5") else if (isDone) midColor else withAlpha(midColor, 0xAD)
+        val pillBgColor = if (isWarn) Color.parseColor("#F2D7D5") else charcoalColor
+        val pillTextColor = if (isWarn) Color.parseColor("#8F3D34") else topColor`
             : `val checked = item.optBoolean("checkedInToday", false) || item.optString("lastCheckInDate", "") == DailioWidgetPrefs.todayKey()
         val isWarn = !checked
         val count = item.optInt("streak", 0)
         val badgeText = "\$count \${if (count == 1) "day" else "days"}"
         val statusText = if (checked) "CHECKED IN" else "CHECK IN"
-        val iconTint = if (isWarn) Color.parseColor("#8F3D34") else Color.parseColor("#ebf1ed")
-        val iconBgColor = if (isWarn) Color.parseColor("#F2D7D5") else Color.parseColor("#2d2e2b")
-        val pillBgColor = if (isWarn) Color.parseColor("#F2D7D5") else Color.parseColor("#2d2e2b")
-        val pillTextColor = if (isWarn) Color.parseColor("#8F3D34") else Color.parseColor("#ebf1ed")`
+        val iconTint = if (isWarn) Color.parseColor("#8F3D34") else topColor
+        val iconBgColor = if (isWarn) Color.parseColor("#F2D7D5") else charcoalColor
+        val pillBgColor = if (isWarn) Color.parseColor("#F2D7D5") else charcoalColor
+        val pillTextColor = if (isWarn) Color.parseColor("#8F3D34") else topColor`
         }
 
         val card = LinearLayout(this).apply {
@@ -1824,7 +1861,7 @@ class ${className} : Activity() {
           gravity = Gravity.CENTER_VERTICAL
           setPadding(dp(16), dp(16), dp(16), dp(16))
           background = GradientDrawable().apply {
-            setColor(Color.parseColor("#DCEBF1ED"))
+            setColor(withAlpha(topColor, 0xDC))
             cornerRadius = dp(22).toFloat()
           }
           layoutParams = LinearLayout.LayoutParams(
@@ -1862,7 +1899,7 @@ class ${className} : Activity() {
           text = name
           textSize = 16.5f
           setTypeface(typeface, Typeface.BOLD)
-          setTextColor(Color.parseColor("#121212"))
+          setTextColor(inkColor)
           maxLines = 1
         })
 
@@ -1875,7 +1912,7 @@ class ${className} : Activity() {
           text = statusText
           textSize = 10.5f
           setTypeface(typeface, Typeface.BOLD)
-          setTextColor(if (isWarn) Color.parseColor("#8F3D34") else Color.parseColor("#50605a"))
+          setTextColor(if (isWarn) Color.parseColor("#8F3D34") else mutedColor)
         })
         ${
           !isGoal
@@ -1920,11 +1957,11 @@ class ${className} : Activity() {
       text = "Cancel"
       textSize = 14f
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(Color.parseColor("#121212"))
+      setTextColor(inkColor)
       gravity = Gravity.CENTER
       setPadding(0, dp(14), 0, dp(14))
       background = GradientDrawable().apply {
-        setColor(Color.parseColor("#CCEBF1ED"))
+        setColor(withAlpha(topColor, 0xCC))
         cornerRadius = dp(18).toFloat()
       }
       layoutParams = LinearLayout.LayoutParams(
@@ -1980,6 +2017,11 @@ class DailioWidgetStoreModule(
   fun setDailyTasksJson(json: String) {
     DailioWidgetPrefs.setTasksJson(reactContext, "daily", json)
     DailyTasksWidgetProvider.refreshAll(reactContext)
+  }
+
+  @ReactMethod
+  fun setThemeJson(json: String) {
+    DailioWidgetPrefs.setThemeJson(reactContext, json)
   }
 
   @ReactMethod

@@ -389,11 +389,13 @@ export function PrimaryButton({
   onPress,
   loading = false,
   disabled = false,
+  glowBorder = false,
 }: {
   label: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  glowBorder?: boolean;
 }) {
   const theme = useTheme();
   const isInactive = disabled || loading;
@@ -404,7 +406,19 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       className="min-h-[50px] items-center justify-center rounded-2xl px-5 py-3 active:opacity-85"
-      style={{ backgroundColor: isInactive ? theme.slate : theme.charcoal }}
+      style={{
+        backgroundColor: isInactive ? theme.slate : theme.charcoal,
+        ...(glowBorder
+          ? {
+              borderWidth: 1,
+              borderColor: "rgba(255, 255, 255, 0.65)",
+              shadowColor: "#ffffff",
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 0 },
+            }
+          : null),
+      }}
     >
       {loading ? (
         <ActivityIndicator color={theme.surface} size="small" />

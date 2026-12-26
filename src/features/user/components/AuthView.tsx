@@ -87,6 +87,18 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
   }));
 
   const isSignUp = mode === "sign_up";
+  const glowSurfaceStyle = useMemo(
+    () => ({
+      ...theme.frostedCard,
+      borderWidth: 1,
+      borderColor: "rgba(255, 255, 255, 0.85)",
+      shadowColor: "#ffffff",
+      shadowOpacity: 0.45,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 0 },
+    }),
+    [theme.frostedCard],
+  );
 
   const switchMode = useCallback((nextMode: AuthMode) => {
     setError(null);
@@ -172,7 +184,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
     try {
       const result = await signIn(email, password);
       if (!result.ok) {
-        showError(result.error ?? "Invalid email or password.");
+        showError(result.error ?? "Invalid email address or password.");
         return;
       }
       onSuccess("Signed in successfully");
@@ -269,7 +281,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         onLayout={handleSwitchLayout}
         className="relative mb-6 flex-row rounded-full"
         style={{
-          ...theme.frostedCard,
+          ...glowSurfaceStyle,
           padding: SEGMENT_PADDING,
         }}
       >
@@ -330,7 +342,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         </Text>
         <Text className="mt-1 text-[13px]" style={{ color: theme.muted }}>
           {forgotMode
-            ? "Enter your email to reset your password."
+            ? "Enter your email address to reset your password."
             : isSignUp
               ? "Create your account to get started."
               : "Welcome back to Dailio."}
@@ -346,7 +358,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
               className="min-h-[48px] flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-80"
-              style={theme.frostedCard}
+              style={glowSurfaceStyle}
             >
               <GoogleIcon />
               <Text className="text-[13px] font-bold" style={{ color: "#121212" }}>
@@ -358,7 +370,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               accessibilityRole="button"
               accessibilityLabel="Continue as guest"
               className="min-h-[48px] flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-80"
-              style={theme.frostedCard}
+              style={glowSurfaceStyle}
             >
               <UserRound size={16} color="#121212" strokeWidth={2.2} />
               <Text numberOfLines={1} className="text-[13px] font-bold" style={{ color: "#121212" }}>
@@ -380,7 +392,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
       {infoMessage ? <StatusBanner tone="info" message={infoMessage} /> : null}
 
       {/* Form Card */}
-      <View className="rounded-[24px] p-5" style={theme.frostedCard}>
+      <View className="rounded-[24px] p-5" style={glowSurfaceStyle}>
         {isSignUp ? (
           <View className="flex-row gap-2.5">
             <View className="flex-1">
@@ -410,7 +422,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
         ) : null}
 
         <LabeledInput
-          label="Email"
+          label="Email address"
           value={email}
           onChangeText={(value) => { setEmail(value); setError(null); }}
           placeholder="eg. johnfrans@gmail.com"
@@ -470,6 +482,7 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
               label={isSignUp ? "Sign Up" : "Sign In"}
               onPress={() => void (isSignUp ? handleSignUp() : handleSignIn())}
               loading={submitting}
+              glowBorder
             />
           </>
         ) : (
@@ -477,26 +490,26 @@ export default function AuthView({ mode, onModeChange, onSuccess, onBack }: Auth
             label="Send reset link"
             onPress={() => void handleForgotPassword()}
             loading={submitting}
+            glowBorder
           />
         )}
       </View>
 
       {/* Bottom quick switch link */}
       {!forgotMode ? (
-        <View className="mt-5 flex-row items-center justify-center gap-1.5">
+        <Pressable
+          onPress={() => switchMode(isSignUp ? "sign_in" : "sign_up")}
+          accessibilityRole="button"
+          accessibilityLabel={isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up"}
+          className="mt-5 flex-row items-center justify-center gap-1.5 self-center px-3 py-1.5 active:opacity-70"
+        >
           <Text className="text-[13px]" style={{ color: theme.muted }}>
             {isSignUp ? "Already have an account?" : "Don't have an account?"}
           </Text>
-          <Pressable
-            onPress={() => switchMode(isSignUp ? "sign_in" : "sign_up")}
-            accessibilityRole="button"
-            className="py-1 active:opacity-70"
-          >
-            <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
-              {isSignUp ? "Sign In" : "Sign Up"}
-            </Text>
-          </Pressable>
-        </View>
+          <Text className="text-[13px] font-extrabold" style={{ color: "#121212" }}>
+            {isSignUp ? "Sign In" : "Sign Up"}
+          </Text>
+        </Pressable>
       ) : null}
       </Animated.View>
     </ScrollView>

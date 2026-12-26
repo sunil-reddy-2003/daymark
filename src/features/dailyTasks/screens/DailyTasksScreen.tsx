@@ -7,16 +7,19 @@ import DraggableFlatList, { RenderItemParams } from "react-native-draggable-flat
 import Animated, {
   Easing,
   runOnJS,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Circle } from "react-native-svg";
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Plus, RefreshCw } from "lucide-react-native";
 import { DeletedTaskSnapshot, listDailyTasksSync, listTaskDates } from "../data/dailyTasks";
 import { syncDailyTasksWidget } from "../../../widgets/dailyTasksWidgetBridge";
 import CompletedHeaderBar from "../../../components/CompletedHeaderBar";
 import ScreenHeader from "../../../components/ScreenHeader";
+import CalendarLeafDateStrip from "../components/CalendarLeafDateStrip";
 import TaskItem from "../components/TaskItem";
 import { useDailyTasks } from "../hooks/useDailyTasks";
 import { Task, TaskRepeatRule } from "../types/task";
@@ -43,9 +46,6 @@ interface DailyTasksScreenProps {
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-function formatDate(date: Date): string {
-  return date.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-}
 function shiftDate(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
@@ -65,6 +65,7 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
   const { tasks, loading, error, addTask, updateTask, toggleTask, deleteTask, restoreTask, reorderTasks, refresh } = useDailyTasks(selectedKey);
   const [deletedTask, setDeletedTask] = useState<DeletedTaskSnapshot | null>(null);
   const [completedExpanded, setCompletedExpanded] = useState(false);
+  const [pendingCompleteIds, setPendingCompleteIds] = useState<Set<string>>(() => new Set());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarView, setCalendarView] = useState<"days" | "years" | "months">("days");
   const [yearPageStart, setYearPageStart] = useState(() => new Date().getFullYear() - 4);
@@ -79,7 +80,13 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     ...(completedTasks.length ? [{ kind: "completed-header" as const }] : []),
     ...(completedExpanded ? completedTasks.map((task): DailyListRow => ({ kind: "task", task })) : []),
   ], [completedExpanded, completedTasks, pendingTasks]);
-  const progress = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+  const pendingCompletingCount = useMemo(
+    () => activeTasks.filter((task) => pendingCompleteIds.has(task.id)).length,
+    [activeTasks, pendingCompleteIds],
+  );
+  const progress = tasks.length
+    ? Math.round(((completedTasks.length + pendingCompletingCount) / tasks.length) * 100)
+    : 0;
   const todayDate = new Date();
   const todayKey = dateKey(todayDate);
   const yesterdayKey = dateKey(shiftDate(todayDate, -1));
@@ -93,13 +100,12 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
       : selectedKey === tomorrowKey
         ? "Tomorrow"
         : selectedDate.toLocaleDateString("en-IN", { weekday: "long" });
-  const dateContainerStyle = isToday
-    ? { backgroundColor: "#121212", borderColor: "#121212" }
-    : theme.frostedCard;
-  const dateTextColor = isToday ? theme.surface : "#121212";
-  const dateChevronColor = isToday ? theme.surface : theme.charcoal;
+  const headerSubtitle = selectedDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+  useEffect(() => {
+    setPendingCompleteIds(new Set());
+  }, [selectedKey]);
   useEffect(() => {
     if (!calendarVisible) return;
     let cancelled = false;
@@ -284,6 +290,16 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
   const toggleFromList = useCallback((id: string) => {
     void toggleTask(id);
   }, [toggleTask]);
+  const handlePendingCompleteChange = useCallback((id: string, pending: boolean) => {
+    setPendingCompleteIds((prev) => {
+      if (pending && prev.has(id)) return prev;
+      if (!pending && !prev.has(id)) return prev;
+      const next = new Set(prev);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const renderTask = useCallback(({ item, drag, isActive }: RenderItemParams<DailyListRow>) => {
     if (item.kind === "completed-header") return <View className={`mx-5 mt-3 overflow-hidden ${completedExpanded ? "rounded-t-[22px]" : "rounded-[22px]"}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
       <CompletedHeaderBar
@@ -300,36 +316,27 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     const first = rowIndex === 0;
     const last = rowIndex === sectionTasks.length - 1;
     return <View className={`mx-5 px-4 ${first ? "pt-1" : ""} ${last ? `rounded-b-[22px] pb-2 ${isCompleted ? "mb-3" : ""}` : ""}`} style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
-      <TaskItem task={task} onToggle={toggleFromList} onEdit={editTask} onDelete={handleDelete} drag={isCompleted || isPastDay ? NOOP : drag} isActive={!isCompleted && !isPastDay && isActive} showDivider={false} largeText showCompletedDate={isCompleted} readOnly={isPastDay} />
+      <TaskItem task={task} onToggle={toggleFromList} onPendingCompleteChange={handlePendingCompleteChange} onEdit={editTask} onDelete={handleDelete} drag={isCompleted || isPastDay ? NOOP : drag} isActive={!isCompleted && !isPastDay && isActive} showDivider={false} largeText showCompletedDate={isCompleted} readOnly={isPastDay} />
     </View>;
-  }, [completedExpanded, completedTasks, editTask, handleDelete, isPastDay, pendingTasks, toggleFromList]);
+  }, [completedExpanded, completedTasks, editTask, handleDelete, handlePendingCompleteChange, isPastDay, pendingTasks, toggleFromList]);
 
-  const pendingCardHeader = <View className="mx-5 mt-1 rounded-t-[22px] px-4 pb-2 pt-4" style={{ backgroundColor: hexToRgba(theme.surface, 0.48) }}>
-    <View className="flex-row items-center justify-between">
-      <View><Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>Your tasks</Text><Text className="mt-0.5 text-[11px]" style={{ color: theme.muted }}>{activeTasks.length} pending</Text></View>
-      {!isPastDay ? (
-        <Pressable
-          onPress={openNewTask}
-          accessibilityRole="button"
-          accessibilityLabel="Add task"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            minWidth: 74,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: 12,
-            backgroundColor: theme.charcoal,
-          }}
-          className="active:opacity-80"
-        >
-          <Plus size={14} color={theme.surface} strokeWidth={2.8} style={{ marginRight: 5 }} />
-          <Text style={{ fontSize: 12, fontWeight: "700", color: theme.surface }}>Add</Text>
-        </Pressable>
-      ) : null}
+  const pendingCardHeader = (
+    <View
+      className="mx-5 mt-1 rounded-t-[22px] px-4 pb-3 pt-3.5"
+      style={{
+        backgroundColor: hexToRgba(theme.surface, 0.48),
+        borderBottomWidth: 1,
+        borderBottomColor: hexToRgba(theme.slate, 0.2),
+      }}
+    >
+      <View className="flex-row items-center justify-between">
+        <Text className="text-[17px] font-extrabold" style={{ color: "#121212" }}>
+          Your tasks
+        </Text>
+        <DailyProgressRing progress={progress} />
+      </View>
     </View>
-  </View>;
+  );
   const emptyStateCard = <View className="mx-5 mt-1 min-h-[236px] items-center justify-center rounded-[24px] px-6 py-6" style={theme.frostedCard}>
     <View className="mb-3 h-[54px] w-[54px] items-center justify-center rounded-[20px]" style={{ backgroundColor: hexToRgba(theme.mid, 0.72) }}>
       {completedTasks.length ? <CheckCircle2 size={28} color={theme.charcoal} strokeWidth={1.8} /> : <ClipboardList size={27} color={theme.charcoal} strokeWidth={1.8} />}
@@ -360,23 +367,6 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
     ) : null}
   </View>;
   const header = <View className="pb-1">
-    <View className="mx-5 mb-3 flex-row items-center justify-between rounded-[20px] border px-3 py-2.5" style={dateContainerStyle}>
-      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, -1))} accessibilityLabel="Previous day"><ChevronLeft size={22} color={dateChevronColor} strokeWidth={2.6} /></Pressable>
-      <Pressable
-        className="flex-1 items-center px-2 py-1 active:opacity-60"
-        onPress={openCalendar}
-        accessibilityRole="button"
-        accessibilityLabel="Open calendar"
-      >
-        <Text className="text-center text-[13px] font-bold" style={{ color: dateTextColor }}>{formatDate(selectedDate)}</Text>
-      </Pressable>
-      <Pressable className="h-10 w-10 items-center justify-center active:opacity-60" onPress={() => setSelectedDate((date) => shiftDate(date, 1))} accessibilityLabel="Next day"><ChevronRight size={22} color={dateChevronColor} strokeWidth={2.6} /></Pressable>
-    </View>
-    <DailyProgressCard
-      completedCount={completedTasks.length}
-      totalCount={tasks.length}
-      progress={progress}
-    />
     {activeTasks.length ? pendingCardHeader : emptyStateCard}
   </View>;
   const calendarReveal = useSharedValue(0);
@@ -475,13 +465,20 @@ export default function DailyTasksScreen({ composerVisible, onOpenComposer, onRe
   return <GestureDetector gesture={swipeGesture}><View className="flex-1" pointerEvents={composerVisible ? "none" : "auto"}>
     <ScreenHeader
       title={headerTitle}
-      subtitle="Plan your daily focus."
+      subtitle={headerSubtitle}
       right={
         <>
           <RefreshButton onPress={() => void onRefresh()} />
           <CalendarButton onPress={openCalendar} />
         </>
       }
+    />
+    <CalendarLeafDateStrip
+      selectedDate={selectedDate}
+      todayKey={todayKey}
+      onSelectDate={setSelectedDate}
+      onStepDay={stepDay}
+      onOpenCalendar={openCalendar}
     />
     <Animated.View style={[{ flex: 1 }, dayContentStyle]}>
     {error ? <View className="mx-5 mt-3 flex-row items-center justify-between rounded-2xl px-4 py-3" style={{ backgroundColor: hexToRgba(theme.surface, 0.88), borderWidth: 1, borderColor: theme.charcoal }}><Text className="flex-1 text-xs" style={{ color: theme.charcoal }}>{error}</Text><Pressable onPress={() => void refresh()}><Text className="ml-2 text-xs font-bold" style={{ color: "#121212" }}>Retry</Text></Pressable></View> : null}
@@ -832,23 +829,22 @@ function CalendarButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function DailyProgressCard({
-  completedCount,
-  totalCount,
-  progress,
-}: {
-  completedCount: number;
-  totalCount: number;
-  progress: number;
-}) {
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+function DailyProgressRing({ progress }: { progress: number }) {
   const theme = useTheme();
+  const size = 44;
+  const strokeWidth = 3.5;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+
   const animatedProgress = useSharedValue(progress);
   const [displayProgress, setDisplayProgress] = useState(progress);
   const displayedRef = useRef(progress);
 
   useEffect(() => {
     animatedProgress.value = withTiming(progress, {
-      duration: 850,
+      duration: 650,
       easing: Easing.out(Easing.cubic),
     });
 
@@ -856,14 +852,13 @@ function DailyProgressCard({
     const endValue = progress;
     if (startValue === endValue) return;
 
-    const duration = 850;
+    const duration = 650;
     const startTime = Date.now();
     let frameId = 0;
 
     const tick = () => {
       const elapsed = Date.now() - startTime;
       const t = Math.min(1, elapsed / duration);
-      // Cubic ease-out matching the bar fill animation
       const eased = 1 - Math.pow(1 - t, 3);
       const nextValue = Math.round(startValue + (endValue - startValue) * eased);
       displayedRef.current = nextValue;
@@ -877,36 +872,54 @@ function DailyProgressCard({
     return () => cancelAnimationFrame(frameId);
   }, [animatedProgress, progress]);
 
-  const barFillStyle = useAnimatedStyle(() => ({
-    width: `${animatedProgress.value}%`,
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - animatedProgress.value / 100),
   }));
 
   return (
     <View
-      className="mx-5 mb-5 rounded-[22px] p-4"
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: progress }}
       style={{
-        backgroundColor: theme.charcoal,
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
-      <View className="mb-3 flex-row items-center justify-between">
-        <View>
-          <Text className="text-[13px] font-extrabold" style={{ color: theme.surface }}>
-            Daily progress
-          </Text>
-          <Text className="mt-1 text-[11px]" style={{ color: theme.mid }}>
-            {completedCount} of {totalCount} complete
-          </Text>
-        </View>
-        <Text className="text-[21px] font-extrabold" style={{ color: theme.surface }}>
-          {displayProgress}%
-        </Text>
-      </View>
-      <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: theme.muted }}>
-        <Animated.View
-          className="h-full rounded-full"
-          style={[{ backgroundColor: theme.mid }, barFillStyle]}
+      <Svg width={size} height={size} style={{ position: "absolute" }}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={hexToRgba(theme.slate, 0.28)}
+          strokeWidth={strokeWidth}
         />
-      </View>
+        <AnimatedCircle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={theme.charcoal}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          animatedProps={animatedProps}
+        />
+      </Svg>
+      <Text
+        style={{
+          fontSize: 10.5,
+          fontWeight: "800",
+          color: theme.ink,
+          includeFontPadding: false,
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {displayProgress}%
+      </Text>
     </View>
   );
 }

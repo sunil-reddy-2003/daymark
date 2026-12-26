@@ -2,6 +2,7 @@ import { NativeModules, Platform } from "react-native";
 import type { CommonTask } from "../features/commonTasks/types/commonTask";
 import type { CountdownGoal, StreakGoal } from "../features/countdownGoals/types/goal";
 import type { Task } from "../features/dailyTasks/types/task";
+import type { AppTheme } from "../theme/themes";
 
 export interface PendingWidgetTaskAction {
   kind: "common" | "daily";
@@ -17,6 +18,7 @@ interface DailioWidgetStoreNative {
   setStreaksJson(json: string): void;
   setCommonTasksJson?(json: string): void;
   setDailyTasksJson?(json: string): void;
+  setThemeJson?(json: string): void;
   consumePendingCheckIns(): Promise<string>;
   consumePendingTaskActions?(): Promise<string>;
 }
@@ -97,6 +99,25 @@ export function syncIndividualStreaksNative(streaks: StreakGoal[]): void {
   }));
   try {
     store.setStreaksJson(JSON.stringify(payload));
+  } catch {
+    // Ignore native bridge errors on older builds.
+  }
+}
+
+export function syncWidgetThemeNative(theme: AppTheme): void {
+  const store = getNativeStore();
+  if (!store || typeof store.setThemeJson !== "function") return;
+  try {
+    store.setThemeJson(
+      JSON.stringify({
+        gradientTop: theme.gradientTop,
+        gradientMid: theme.gradientMid,
+        gradientBottom: theme.gradientBottom,
+        muted: theme.muted,
+        charcoal: theme.charcoal,
+        ink: theme.ink,
+      }),
+    );
   } catch {
     // Ignore native bridge errors on older builds.
   }
